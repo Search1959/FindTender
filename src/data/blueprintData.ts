@@ -7,6 +7,7 @@ import type {
   NotificationPrefs,
   PricingPlan,
   ScoringWeights,
+  SystemSettings,
   TenderRecord,
   TenderSource,
 } from "../types/tender";
@@ -21,60 +22,96 @@ export const TECH_DISTRICT_IMAGE_URL =
 export const DOC_ANALYSIS_IMAGE_URL =
   "/src/assets/images/document_analysis_desk_1798738797717.jpg";
 
+export const BOOTSTRAPPED_ADMIN_EMAIL = "apex7tech@gmail.com";
+
+export const CATEGORY_COLORS: Record<
+  ITTenderCategory,
+  { accent: string; softBg: string; text: string; bar: string }
+> = {
+  "Software & ERP": {
+    accent: "#4F46E5",
+    softBg: "bg-indigo-50 border-indigo-200",
+    text: "text-indigo-700",
+    bar: "bg-indigo-600",
+  },
+  "Healthcare Systems": {
+    accent: "#10B981",
+    softBg: "bg-emerald-50 border-emerald-200",
+    text: "text-emerald-700",
+    bar: "bg-emerald-500",
+  },
+  "Websites & Portals": {
+    accent: "#0EA5E9",
+    softBg: "bg-sky-50 border-sky-200",
+    text: "text-sky-700",
+    bar: "bg-sky-500",
+  },
+  "Mobile applications": {
+    accent: "#7C3AED",
+    softBg: "bg-violet-50 border-violet-200",
+    text: "text-violet-700",
+    bar: "bg-violet-600",
+  },
+  "Digital Marketing & SEO": {
+    accent: "#F59E0B",
+    softBg: "bg-amber-50 border-amber-200",
+    text: "text-amber-700",
+    bar: "bg-amber-500",
+  },
+  "AI & Data Analytics": {
+    accent: "#EC4899",
+    softBg: "bg-pink-50 border-pink-200",
+    text: "text-pink-700",
+    bar: "bg-pink-500",
+  },
+};
+
+/**
+ * Verified exclusively from scanning deinrimapp.in/weblist/ and denrinsolutionss.com.
+ * Non-expertise categories (IT hardware, LAN networking, VAPT, physical scanning, desktop AMC)
+ * have been intentionally removed.
+ */
 export const IT_CATEGORY_MATRIX: Array<{
   category: ITTenderCategory;
   exampleOpportunity: string;
   matchingSignals: string;
+  sourceProof: string;
 }> = [
   {
-    category: "Software development",
-    exampleOpportunity: "Custom application, ERP, MIS or portal development",
-    matchingSignals: "Languages, frameworks, project type, integration skills",
+    category: "Software & ERP",
+    exampleOpportunity: "Custom web apps, Odoo ERP, SAP S/4HANA & supply-chain MIS",
+    matchingSignals: "Odoo, SAP, ERP, PHP/Laravel, React, REST APIs, database workflows",
+    sourceProof: "denrinsolutionss.com · deinrim.com",
   },
   {
-    category: "Website services",
-    exampleOpportunity: "Website design, redesign, hosting and maintenance",
-    matchingSignals: "CMS, frontend/backend, accessibility, AMC capability",
+    category: "Healthcare Systems",
+    exampleOpportunity: "Hospital (HIMS), Clinic (CIMS), Lab (LIMS) & ABDM/ABHA platforms",
+    matchingSignals: "ABDM, ABHA, NABL LIMS, HIMS, DPDP Act 2023, patient records",
+    sourceProof: "deinrimapp.in (Deinrim Health)",
+  },
+  {
+    category: "Websites & Portals",
+    exampleOpportunity: "Responsive websites, automated web directories, citizen & patient portals",
+    matchingSignals: "WebList metadata engines, GIGW/WCAG, CMS, full-stack web delivery",
+    sourceProof: "deinrimapp.in/weblist/",
   },
   {
     category: "Mobile applications",
-    exampleOpportunity: "Android/iOS application development",
-    matchingSignals: "Native or cross-platform skills, API integration",
+    exampleOpportunity: "Android/iOS mHealth, PHR, appointment & low-bandwidth field apps",
+    matchingSignals: "Flutter, React Native, PHR apps, offline sync, API integration",
+    sourceProof: "deinrimapp.in · denrinsolutionss.com",
   },
   {
-    category: "IT support / AMC",
-    exampleOpportunity: "Helpdesk, onsite support, maintenance",
-    matchingSignals: "Support locations, staffing, response times",
+    category: "Digital Marketing & SEO",
+    exampleOpportunity: "Technical SEO, Google Ads, Meta Ads, Bing Ads & analytics tracking",
+    matchingSignals: "ROAS/CPL campaigns, SEO audits, GA4/conversion tracking, outreach",
+    sourceProof: "denrinsolutionss.com",
   },
   {
-    category: "Networking",
-    exampleOpportunity: "LAN, Wi-Fi, firewall and infrastructure",
-    matchingSignals: "Networking certifications, hardware capability",
-  },
-  {
-    category: "Cloud services",
-    exampleOpportunity: "Hosting, migration, backup and managed cloud",
-    matchingSignals: "Cloud platforms, security, uptime capability",
-  },
-  {
-    category: "Cybersecurity",
-    exampleOpportunity: "Security audit, VAPT and protection services",
-    matchingSignals: "Certifications, qualified personnel, scope",
-  },
-  {
-    category: "Digitisation",
-    exampleOpportunity: "Scanning, data entry and records digitisation",
-    matchingSignals: "OCR, document workflow, manpower",
-  },
-  {
-    category: "IT hardware",
-    exampleOpportunity: "Computer, server and peripheral supply",
-    matchingSignals: "OEM authorisation, supply chain, product catalogue",
-  },
-  {
-    category: "IT consultancy",
-    exampleOpportunity: "Architecture, implementation and advisory",
-    matchingSignals: "Relevant projects, professional experience",
+    category: "AI & Data Analytics",
+    exampleOpportunity: "Computer vision / CCTV video analytics, data modernization & BI dashboards",
+    matchingSignals: "Python, AI video analytics, OCR/metadata extraction, dashboards",
+    sourceProof: "denrinsolutionss.com · deinrimapp.in/weblist/",
   },
 ];
 
@@ -91,43 +128,38 @@ export const WB_DISTRICTS = [
   "Murshidabad",
   "Malda",
   "Jalpaiguri",
-  "Paschim Medinipur",
-  "Purba Medinipur",
 ];
 
 export const AVAILABLE_SKILLS = [
+  "Odoo ERP",
+  "SAP S/4HANA",
+  "Bharat HIMS / CIMS",
+  "LIMS / NABL Workflows",
+  "ABDM / ABHA Integration",
+  "DPDP Act 2023 Compliance",
+  "Web Directory / Scraper Engines",
   "PHP",
   "Laravel",
   "React",
   "TypeScript",
   "Node.js",
   "Python",
-  "Java",
-  ".NET",
-  "MySQL",
   "PostgreSQL",
-  "WordPress",
+  "MySQL",
+  "REST APIs",
+  "WCAG / GIGW 3.0",
   "Android",
   "iOS",
   "Flutter",
   "React Native",
-  "AWS",
-  "Azure",
-  "NIC Cloud / MeghRaj",
-  "Linux Administration",
-  "WCAG / GIGW 3.0",
-  "REST APIs",
-  "VAPT",
-  "OWASP",
-  "ISO 27001",
-  "OCR Pipeline",
-  "Document Management",
-  "Cisco / FortiGate",
-  "LAN / Structured Cabling",
-  "OEM Supply",
-  "Enterprise Architecture",
-  "GIS / Mapping",
-  "Helpdesk SLA",
+  "Technical SEO",
+  "Google Ads",
+  "Meta Ads",
+  "Bing / Microsoft Ads",
+  "GA4 & Conversion Tracking",
+  "Computer Vision / CCTV AI",
+  "BI Dashboards & Data Migration",
+  "OCR & Metadata Extraction",
 ];
 
 export const CUSTOMER_STATUSES: CustomerTenderStatus[] = [
@@ -153,63 +185,74 @@ export const DEFAULT_WEIGHTS: ScoringWeights = {
   experience: 5,
 };
 
+export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
+  siteName: "Tender Finder",
+  tagline: "Discover. Analyse. Match. Apply.",
+  companyOwner: "Deinrim Solutionss",
+  contactEmail: BOOTSTRAPPED_ADMIN_EMAIL,
+  whatsappSender: "Deinrim Tender Alerts",
+  minAlertScore: 70,
+  expertiseOnlyStrict: true,
+  weights: DEFAULT_WEIGHTS,
+};
+
 export const INITIAL_SOURCES: TenderSource[] = [
   {
     id: "wbtenders",
     name: "West Bengal e-Tender (legacy)",
     url: "https://wbtenders.gov.in/",
-    priority: "MVP — Monitor existing notices and transition info",
+    priority: "MVP — Monitor existing notices & transition info",
     accessMethod: "Approved Public Notice Feed",
     connectorType: "wb_etender_legacy",
     parserVersion: "v1.4.2",
     active: true,
     lastSyncedAt: "2026-12-31T08:45:00Z",
     nextSyncAt: "2026-12-31T10:45:00Z",
-    importedCount: 142,
-    updatedCount: 18,
-    failedCount: 1,
-    duplicateRate: "1.4%",
+    importedCount: 62,
+    updatedCount: 9,
+    failedCount: 0,
+    duplicateRate: "1.1%",
     health: "Healthy",
   },
   {
     id: "tenders_wb",
     name: "West Bengal Tender Portal",
     url: "https://tenders.wb.gov.in/",
-    priority: "MVP — Check current department coverage and notices",
+    priority: "MVP — Department portals, health & software RFPs",
     accessMethod: "Permitted Portal Export",
     connectorType: "wb_portal_v2",
     parserVersion: "v1.2.0",
     active: true,
     lastSyncedAt: "2026-12-31T09:00:00Z",
     nextSyncAt: "2026-12-31T11:00:00Z",
-    importedCount: 98,
-    updatedCount: 11,
+    importedCount: 44,
+    updatedCount: 6,
     failedCount: 0,
-    duplicateRate: "0.8%",
+    duplicateRate: "0.7%",
     health: "Healthy",
   },
   {
     id: "cppp",
     name: "Central Public Procurement Portal",
     url: "https://eprocure.gov.in/eprocure/app",
-    priority: "MVP / Early Expansion — Central govt & participating orgs",
+    priority: "MVP — ABDM, Odoo/SAP, Digital Marketing & AI tenders",
     accessMethod: "Published XML / Notice Index",
     connectorType: "cppp_adapter",
     parserVersion: "v1.0.8",
     active: true,
     lastSyncedAt: "2026-12-31T07:30:00Z",
     nextSyncAt: "2026-12-31T11:30:00Z",
-    importedCount: 64,
-    updatedCount: 5,
-    failedCount: 3,
-    duplicateRate: "2.1%",
-    health: "Degraded",
+    importedCount: 38,
+    updatedCount: 4,
+    failedCount: 1,
+    duplicateRate: "1.8%",
+    health: "Healthy",
   },
   {
     id: "gem",
     name: "Government e-Marketplace (GeM)",
     url: "https://gem.gov.in/",
-    priority: "Phase 2 — Investigate authorised access & IT services",
+    priority: "Phase 2 — Authorised API for software & marketing bids",
     accessMethod: "Authorised Partner API (Pending)",
     connectorType: "gem_partner",
     parserVersion: "Planned",
@@ -228,18 +271,18 @@ export const PRICING_PLANS: PricingPlan[] = [
   {
     id: "starter",
     name: "Starter",
-    audience: "For solo IT consultants & boutique agencies",
+    audience: "For boutique agencies & solo specialists",
     onboardingFeeINR: 4999,
     monthlyFeeINR: 999,
     highlights: [
-      "One company profile & service coverage setup",
-      "West Bengal IT tender discovery & search",
+      "One expertise-locked company profile",
+      "West Bengal tender discovery & search",
       "Basic relevance matching & dashboard",
       "Daily email digest with deadline reminders",
     ],
     limits: {
       users: "1 user",
-      categories: "3 service categories",
+      categories: "3 expertise categories",
       aiAnalysesPerMonth: "10 PDF analyses / mo",
       alerts: "Daily email digest",
       savedTenders: "25 active tenders",
@@ -249,19 +292,19 @@ export const PRICING_PLANS: PricingPlan[] = [
   {
     id: "professional",
     name: "Professional",
-    audience: "For active software & web agencies bidding monthly",
+    audience: "For software, health-tech & digital agencies",
     onboardingFeeINR: 9999,
     monthlyFeeINR: 1999,
     recommended: true,
     highlights: [
-      "AI tender summaries with source-page evidence",
-      "Personalised weighted matching & eligibility checklist",
-      "Immediate WhatsApp Cloud API alerts & reminders",
+      "AI tender summaries with page-level evidence",
+      "Personalised weighted matching & eligibility flags",
+      "WhatsApp Cloud API alerts & reminders",
       "Corrigendum & deadline extension tracking",
     ],
     limits: {
       users: "3 team users",
-      categories: "7 service categories",
+      categories: "All 6 expertise categories",
       aiAnalysesPerMonth: "50 PDF analyses / mo",
       alerts: "WhatsApp + Email instant",
       savedTenders: "150 active tenders",
@@ -271,18 +314,18 @@ export const PRICING_PLANS: PricingPlan[] = [
   {
     id: "business",
     name: "Business",
-    audience: "For established IT firms with dedicated bid teams",
+    audience: "For enterprise ERP, AI & multi-branch bid teams",
     onboardingFeeINR: 19999,
     monthlyFeeINR: 3999,
     highlights: [
       "Multiple users with internal owner assignment",
-      "Higher AI document analysis allowance & OCR",
+      "High AI document analysis allowance & OCR",
       "Full bid workflow pipeline, checklists & exports",
-      "Priority onboarding & source calibration support",
+      "System admin console & priority support",
     ],
     limits: {
       users: "10 team users",
-      categories: "All 10 IT categories",
+      categories: "All 6 expertise categories",
       aiAnalysesPerMonth: "200 PDF analyses / mo",
       alerts: "Multi-number WhatsApp + Email",
       savedTenders: "Unlimited saved tenders",
@@ -292,42 +335,636 @@ export const PRICING_PLANS: PricingPlan[] = [
 ];
 
 export const DEFAULT_COMPANY_PROFILE: CompanyProfile = {
-  companyName: "Bengal Stack Technologies Pvt. Ltd.",
-  contactName: "Anirban Chatterjee",
-  email: "bids@bengalstack.example.in",
+  companyName: "Deinrim Solutionss",
+  contactName: "System Admin",
+  email: BOOTSTRAPPED_ADMIN_EMAIL,
   phone: "+91 98300 41208",
-  gstin: "19AABCB4821F1Z5",
+  gstin: "19AABCD4821F1Z5",
   udyam: "UDYAM-WB-14-0048219",
-  website: "https://bengalstack.example.in",
-  district: "North 24 Parganas",
-  coverageDistricts: ["Kolkata", "North 24 Parganas", "Howrah", "Hooghly", "Nadia", "Paschim Bardhaman"],
+  website: "https://denrinsolutionss.com",
+  district: "Kolkata",
+  coverageDistricts: [
+    "Kolkata",
+    "North 24 Parganas",
+    "South 24 Parganas",
+    "Howrah",
+    "Hooghly",
+    "Paschim Bardhaman",
+    "Darjeeling",
+  ],
   services: [
-    "Software development",
-    "Website services",
+    "Software & ERP",
+    "Healthcare Systems",
+    "Websites & Portals",
     "Mobile applications",
-    "Cloud services",
-    "IT support / AMC",
+    "Digital Marketing & SEO",
+    "AI & Data Analytics",
   ],
   skills: [
+    "Odoo ERP",
+    "SAP S/4HANA",
+    "Bharat HIMS / CIMS",
+    "LIMS / NABL Workflows",
+    "ABDM / ABHA Integration",
+    "DPDP Act 2023 Compliance",
+    "Web Directory / Scraper Engines",
     "PHP",
     "Laravel",
     "React",
     "TypeScript",
-    "MySQL",
+    "Python",
     "PostgreSQL",
+    "MySQL",
     "REST APIs",
-    "WCAG / GIGW 3.0",
     "Flutter",
-    "AWS",
-    "Linux Administration",
+    "Technical SEO",
+    "Google Ads",
+    "Meta Ads",
+    "Bing / Microsoft Ads",
+    "GA4 & Conversion Tracking",
+    "Computer Vision / CCTV AI",
+    "BI Dashboards & Data Migration",
+    "OCR & Metadata Extraction",
   ],
   certifications: ["ISO 9001:2015", "MSME Udyam"],
   experienceYears: 6,
   turnoverBand: "₹1 Cr – ₹3 Cr",
   turnoverValueINR: 22000000,
   preferredMinValueINR: 500000,
-  preferredMaxValueINR: 8000000,
+  preferredMaxValueINR: 8500000,
 };
+
+/**
+ * Curated West Bengal & Central India tenders STRICTLY matching Deinrim Solutionss
+ * & Deinrim WebList Pro's verified expertise (scanned from deinrimapp.in/weblist/ & denrinsolutionss.com).
+ * Zero hardware, cabling, VAPT, physical scanning, or desktop AMC clutter.
+ */
+export const INITIAL_TENDERS: TenderRecord[] = [
+  {
+    id: "dnr-hc-001",
+    sourceId: "wbtenders",
+    sourceName: "West Bengal e-Tender (legacy)",
+    referenceNo: "WBHF/ABDM/HIMS/2026-27/108",
+    title: "ABDM-Compliant Hospital & Clinic Information Management System (HIMS/CIMS) Rollout",
+    department: "Health & Family Welfare",
+    organisation: "West Bengal Health Systems Development Corp.",
+    category: "Healthcare Systems",
+    district: "Kolkata",
+    locationDetail: "Swasthya Bhawan, Salt Lake Sector V, Kolkata",
+    publishedAt: "2026-12-20",
+    preBidDate: "2027-01-04",
+    submissionDeadline: "2027-01-16T16:00:00+05:30",
+    openingDate: "2027-01-18T12:00:00+05:30",
+    estimatedValueINR: 7200000,
+    emdINR: 144000,
+    tenderFeeINR: 5000,
+    officialUrl: "https://wbtenders.gov.in/",
+    officialStatus: "Open",
+    summary:
+      "Deployment and customization of digital HIMS/CIMS software across 14 sub-divisional hospitals and polyclinics with ABHA health ID creation, outpatient appointment booking, pharmacy inventory, and DPDP Act 2023 privacy safeguards.",
+    expertiseFitReason:
+      "Direct match to Bharat HIMS, Bharat CIMS, ABDM/ABHA workflows, and DPDP Act 2023 expertise on deinrimapp.in.",
+    scopeOfWork: [
+      "OPD/IPD registration, digital prescriptions, billing, and ABHA card integration",
+      "Clinic & doctor scheduling portal optimised for low-bandwidth district networks",
+      "Role-based access logs and DPDP Act 2023 consent auditing",
+      "Staff onboarding and 24-month software support",
+    ],
+    requiredSkills: [
+      "Bharat HIMS / CIMS",
+      "ABDM / ABHA Integration",
+      "DPDP Act 2023 Compliance",
+      "React",
+      "REST APIs",
+      "PostgreSQL",
+    ],
+    requiredCertifications: ["ISO 9001:2015"],
+    minExperienceYears: 4,
+    minTurnoverINR: 18000000,
+    gstRequired: true,
+    requiredDocuments: [
+      "GST Registration, PAN & audited financials (last 3 FYs)",
+      "Demo architecture note covering ABDM M1/M2/M3 sandbox readiness",
+      "Work orders for healthcare or enterprise web software projects",
+      "Signed BOQ and EMD payment confirmation",
+    ],
+    riskFlags: [
+      "ABDM sandbox milestone verification required prior to Phase-2 billing",
+    ],
+    documents: [
+      { id: "d1", name: "NIT_108_WB_HIMS_ABDM.pdf", type: "NIT Notice", pages: 16, sizeKb: 920, ocrUsed: false },
+      { id: "d2", name: "Functional_Spec_HIMS_CIMS.pdf", type: "RFP / Scope", pages: 54, sizeKb: 2840, ocrUsed: false },
+    ],
+    events: [
+      { id: "e1", type: "Published", date: "2026-12-20", summary: "Open NIT published for ABDM-compliant HIMS/CIMS." },
+      {
+        id: "e2",
+        type: "Deadline Extended",
+        date: "2026-12-28",
+        summary: "Extended by 4 days following pre-bid clarifications on ABDM consent manager APIs.",
+        previousDeadline: "2027-01-12T16:00:00+05:30",
+        newDeadline: "2027-01-16T16:00:00+05:30",
+      },
+    ],
+    evidence: [
+      {
+        field: "Estimated Value",
+        page_reference: "NIT PDF, Page 2",
+        excerpt: "Estimated contract value: Rs. 72,00,000/- exclusive of GST.",
+      },
+      {
+        field: "Compliance",
+        page_reference: "RFP PDF, Page 19 (Clause 6.2)",
+        excerpt: "Platform must comply with ABDM guidelines and DPDP Act 2023 consent standards.",
+      },
+    ],
+    lastVerifiedAt: "2026-12-31T09:10:00Z",
+  },
+  {
+    id: "dnr-hc-002",
+    sourceId: "tenders_wb",
+    sourceName: "West Bengal Tender Portal",
+    referenceNo: "NABL/WB/LIMS/2026/074",
+    title: "Laboratory Information Management System (LIMS) for 11 State Diagnostic Centres",
+    department: "Health & Public Diagnostics",
+    organisation: "State Public Health Laboratory Directorate",
+    category: "Healthcare Systems",
+    district: "North 24 Parganas",
+    locationDetail: "New Town / Barasat Regional Hub",
+    publishedAt: "2026-12-22",
+    preBidDate: "2027-01-02",
+    submissionDeadline: "2027-01-06T15:00:00+05:30",
+    openingDate: "2027-01-08T11:30:00+05:30",
+    estimatedValueINR: 4400000,
+    emdINR: 88000,
+    tenderFeeINR: 2500,
+    officialUrl: "https://tenders.wb.gov.in/",
+    officialStatus: "Open",
+    summary:
+      "Web-based NABL-aligned LIMS software for sample barcoding, reagent batch tracking, pathologist sign-off workflows, QR-enabled digital PDF reports, and patient SMS/WhatsApp delivery.",
+    expertiseFitReason:
+      "Direct fit with Bharat LIMS (NABL diagnostic lab workflows) featured on deinrimapp.in.",
+    scopeOfWork: [
+      "Sample accessioning, analyzer status tracking, QC logs, and digital pathologist approval",
+      "QR-code patient report portal optimised for mobile browsers",
+      "Automated reagent expiry alerts and billing reconciliation",
+    ],
+    requiredSkills: [
+      "LIMS / NABL Workflows",
+      "PHP",
+      "Laravel",
+      "MySQL",
+      "REST APIs",
+    ],
+    requiredCertifications: ["MSME Udyam"],
+    minExperienceYears: 3,
+    minTurnoverINR: 10000000,
+    gstRequired: true,
+    requiredDocuments: [
+      "MSME Udyam / GST Certificate",
+      "Past diagnostic lab or web software completion certificates",
+      "Financial bid template (BOQ)",
+    ],
+    riskFlags: [
+      "Closing within 6 days — prepare technical bid deck immediately",
+    ],
+    documents: [
+      { id: "d21", name: "LIMS_074_NIT_NABL.pdf", type: "NIT Notice", pages: 12, sizeKb: 680, ocrUsed: false },
+    ],
+    events: [
+      { id: "e21", type: "Published", date: "2026-12-22", summary: "LIMS software tender published." },
+    ],
+    evidence: [
+      {
+        field: "Estimated Value",
+        page_reference: "NIT PDF, Page 1",
+        excerpt: "Estimated Cost put to tender: Rs. 44.00 Lakh (INR Forty-Four Lakh).",
+      },
+    ],
+    lastVerifiedAt: "2026-12-31T09:00:00Z",
+  },
+  {
+    id: "dnr-erp-003",
+    sourceId: "cppp",
+    sourceName: "Central Public Procurement Portal",
+    referenceNo: "WBIDC/ODOO/ERP/2026/053",
+    title: "Odoo ERP Implementation for Procurement, Warehouse, MRP & Finance Operations",
+    department: "Industry, Commerce & Enterprises",
+    organisation: "West Bengal Industrial Supplies Corp. Ltd.",
+    category: "Software & ERP",
+    district: "Kolkata",
+    locationDetail: "Park Street / Camac Street, Kolkata",
+    publishedAt: "2026-12-19",
+    preBidDate: "2027-01-03",
+    submissionDeadline: "2027-01-19T17:00:00+05:30",
+    openingDate: "2027-01-21T11:00:00+05:30",
+    estimatedValueINR: 5800000,
+    emdINR: 116000,
+    tenderFeeINR: 3000,
+    officialUrl: "https://eprocure.gov.in/eprocure/app",
+    officialStatus: "Open",
+    summary:
+      "End-to-end Odoo ERP customization, legacy Tally/Excel migration, vendor procurement workflows, warehouse/inventory tracking, manufacturing (MRP) modules, and GST-compliant financial reporting.",
+    expertiseFitReason:
+      "Exact match with Deinrim Solutionss' Odoo ERP, supply chain, procurement & finance transformation practice.",
+    scopeOfWork: [
+      "Odoo module deployment: Purchase, Inventory, Warehouse, MRP, Accounting & HR",
+      "Clean migration of 5 years of legacy SKU and ledger data",
+      "Role-based executive MIS dashboards & GST e-invoicing integration",
+    ],
+    requiredSkills: [
+      "Odoo ERP",
+      "Python",
+      "PostgreSQL",
+      "BI Dashboards & Data Migration",
+      "REST APIs",
+    ],
+    requiredCertifications: ["ISO 9001:2015"],
+    minExperienceYears: 4,
+    minTurnoverINR: 15000000,
+    gstRequired: true,
+    requiredDocuments: [
+      "Audited balance sheets & UDIN turnover certificate",
+      "Case studies or completion letters for 2 ERP implementations",
+      "Key consultant CVs (Odoo Functional Lead & Technical Architect)",
+    ],
+    riskFlags: [
+      "Legacy ledger migration carries strict zero-variance UAT sign-off clause",
+    ],
+    documents: [
+      { id: "d31", name: "WBIDC_Odoo_ERP_RFP.pdf", type: "RFP / Scope", pages: 41, sizeKb: 2150, ocrUsed: false },
+    ],
+    events: [
+      { id: "e31", type: "Published", date: "2026-12-19", summary: "ERP implementation tender posted on CPPP." },
+    ],
+    evidence: [
+      {
+        field: "Scope",
+        page_reference: "RFP PDF, Page 8",
+        excerpt: "Bidder shall deliver end-to-end Odoo ERP covering Procurement, Warehouse, MRP and Financial Accounting.",
+      },
+    ],
+    lastVerifiedAt: "2026-12-31T07:30:00Z",
+  },
+  {
+    id: "dnr-web-004",
+    sourceId: "wbtenders",
+    sourceName: "West Bengal e-Tender (legacy)",
+    referenceNo: "WBMSME/DIR/WEB/2026-27/119",
+    title: "Automated Business & Startup Web Directory Portal with Metadata, SEO & Stack Scanner",
+    department: "MSME & Textiles",
+    organisation: "Directorate of MSME & Startup Bengal",
+    category: "Websites & Portals",
+    district: "North 24 Parganas",
+    locationDetail: "Salt Lake Sector V, Kolkata",
+    publishedAt: "2026-12-23",
+    preBidDate: null,
+    submissionDeadline: "2027-01-14T15:30:00+05:30",
+    openingDate: "2027-01-16T11:30:00+05:30",
+    estimatedValueINR: 2650000,
+    emdINR: 53000,
+    tenderFeeINR: 1500,
+    officialUrl: "https://wbtenders.gov.in/",
+    officialStatus: "Open",
+    summary:
+      "Build a searchable public directory of West Bengal MSME websites with automated screenshot capture, metadata extraction, technology detection, SEO health scoring, and human moderation dashboard.",
+    expertiseFitReason:
+      "Virtually identical to DEINRIM WebList Pro (deinrimapp.in/weblist/) — automated directory, screenshots, metadata & SEO signal extractor.",
+    scopeOfWork: [
+      "Automated URL crawler capturing responsive preview thumbnails and metadata",
+      "SEO signal checks, contact extractor, and moderation queue",
+      "Public searchable directory with category filters and analytics",
+    ],
+    requiredSkills: [
+      "Web Directory / Scraper Engines",
+      "React",
+      "TypeScript",
+      "Node.js",
+      "Technical SEO",
+      "OCR & Metadata Extraction",
+    ],
+    requiredCertifications: ["MSME Udyam"],
+    minExperienceYears: 2,
+    minTurnoverINR: 5000000,
+    gstRequired: true,
+    requiredDocuments: [
+      "Live link or portfolio demonstration of a directory/web portal",
+      "GST registration & non-blacklisting declaration",
+    ],
+    riskFlags: [
+      "Crawler must strictly respect robots.txt and rate-limiting policies",
+    ],
+    documents: [
+      { id: "d41", name: "MSME_Directory_Portal_119.pdf", type: "NIT Notice", pages: 18, sizeKb: 890, ocrUsed: false },
+    ],
+    events: [
+      { id: "e41", type: "Published", date: "2026-12-23", summary: "New web directory tender published." },
+    ],
+    evidence: [
+      {
+        field: "Core Capability",
+        page_reference: "NIT PDF, Page 6",
+        excerpt: "Directory must automatically fetch metadata, screenshots, and SEO health indicators for submitted MSME portals.",
+      },
+    ],
+    lastVerifiedAt: "2026-12-31T08:45:00Z",
+  },
+  {
+    id: "dnr-mob-005",
+    sourceId: "wbtenders",
+    sourceName: "West Bengal e-Tender (legacy)",
+    referenceNo: "DHS/WB/PHR/MOB/2026/042",
+    title: "Citizen PHR Mobile App (Android/iOS) for Health Records, Appointments & Reminders",
+    department: "Health & Family Welfare",
+    organisation: "National Health Mission — West Bengal Cell",
+    category: "Mobile applications",
+    district: "Kolkata",
+    locationDetail: "Salt Lake Sector III, Kolkata",
+    publishedAt: "2026-12-21",
+    preBidDate: "2027-01-05",
+    submissionDeadline: "2027-01-21T16:30:00+05:30",
+    openingDate: "2027-01-23T11:30:00+05:30",
+    estimatedValueINR: 3400000,
+    emdINR: 68000,
+    tenderFeeINR: 2000,
+    officialUrl: "https://wbtenders.gov.in/",
+    officialStatus: "Open",
+    summary:
+      "Patient-facing mobile app enabling citizens to store digital health records, link ABHA IDs, book clinic appointments, set medicine reminders, and check PMJAY eligibility in English and Bengali.",
+    expertiseFitReason:
+      "Matches Deinrim Health's PHR App & mHealth mobile ecosystem on deinrimapp.in.",
+    scopeOfWork: [
+      "Flutter / React Native app for Android 11+ & iOS 16+ with offline caching",
+      "Medicine reminder notifications, doctor appointment slots & ABHA linking",
+      "PMJAY eligibility lookup API integration & DPDP privacy controls",
+    ],
+    requiredSkills: [
+      "Flutter",
+      "React Native",
+      "Android",
+      "iOS",
+      "ABDM / ABHA Integration",
+      "REST APIs",
+    ],
+    requiredCertifications: [],
+    minExperienceYears: 3,
+    minTurnoverINR: 8000000,
+    gstRequired: true,
+    requiredDocuments: [
+      "Play Store / App Store live links for 2 shipped apps",
+      "PAN, GST & Udyam certificates",
+    ],
+    riskFlags: [
+      "Bilingual Bengali/English localisation required before UAT",
+    ],
+    documents: [
+      { id: "d51", name: "WB_PHR_App_RFP_042.pdf", type: "RFP / Scope", pages: 32, sizeKb: 1520, ocrUsed: false },
+    ],
+    events: [
+      { id: "e51", type: "Published", date: "2026-12-21", summary: "Open mHealth mobile application tender published." },
+    ],
+    evidence: [
+      {
+        field: "Estimated Value",
+        page_reference: "RFP PDF, Page 3",
+        excerpt: "Estimated contract value: Rs. 34,00,000/- including Play Store/App Store deployment.",
+      },
+    ],
+    lastVerifiedAt: "2026-12-31T08:45:00Z",
+  },
+  {
+    id: "dnr-dm-006",
+    sourceId: "tenders_wb",
+    sourceName: "West Bengal Tender Portal",
+    referenceNo: "WBTDCL/DM/SEO/2026/091",
+    title: "Performance Marketing (Google/Meta/Bing Ads), Technical SEO & GA4 Analytics Retainer",
+    department: "Tourism Department",
+    organisation: "West Bengal Tourism Development Corporation Ltd.",
+    category: "Digital Marketing & SEO",
+    district: "Kolkata",
+    locationDetail: "Hemanta Basu Sarani, Kolkata",
+    publishedAt: "2026-12-24",
+    preBidDate: "2027-01-03",
+    submissionDeadline: "2027-01-05T14:00:00+05:30",
+    openingDate: "2027-01-06T12:00:00+05:30",
+    estimatedValueINR: 2400000,
+    emdINR: 48000,
+    tenderFeeINR: 1000,
+    officialUrl: "https://tenders.wb.gov.in/",
+    officialStatus: "Open",
+    summary:
+      "12-month digital growth agency mandate managing paid search/social campaigns on Google Ads, Meta Ads, and Microsoft/Bing Ads alongside technical SEO audits and GA4 booking conversion attribution.",
+    expertiseFitReason:
+      "Direct match with denrinsolutionss.com core performance marketing expertise: Google Ads, Meta Ads, Bing Ads, SEO & CPL/ROAS analytics.",
+    scopeOfWork: [
+      "Full-funnel Google Search/Display, Meta (FB/IG), and Bing/Microsoft Ads optimisation",
+      "Technical & on-page SEO for state tourism properties & booking pages",
+      "Monthly GA4 / Looker Studio dashboards tracking CPL, ROAS & bookings",
+    ],
+    requiredSkills: [
+      "Google Ads",
+      "Meta Ads",
+      "Bing / Microsoft Ads",
+      "Technical SEO",
+      "GA4 & Conversion Tracking",
+    ],
+    requiredCertifications: ["MSME Udyam"],
+    minExperienceYears: 3,
+    minTurnoverINR: 5000000,
+    gstRequired: true,
+    requiredDocuments: [
+      "Ad spend case studies demonstrating CPL/ROAS improvements",
+      "GST registration & agency team credentials",
+    ],
+    riskFlags: [
+      "Urgent: Closing in 5 days — ad spend excluded from agency retainer fee",
+    ],
+    documents: [
+      { id: "d61", name: "WBTDCL_DigitalMarketing_091.pdf", type: "NIT Notice", pages: 15, sizeKb: 710, ocrUsed: false },
+    ],
+    events: [
+      { id: "e61", type: "Published", date: "2026-12-24", summary: "Digital marketing & SEO retainer published." },
+    ],
+    evidence: [
+      {
+        field: "Channels",
+        page_reference: "NIT PDF, Page 4",
+        excerpt: "Scope includes Google Ads, Meta Ads, Bing/Microsoft Ads management, technical SEO and conversion tracking.",
+      },
+    ],
+    lastVerifiedAt: "2026-12-31T09:00:00Z",
+  },
+  {
+    id: "dnr-ai-007",
+    sourceId: "cppp",
+    sourceName: "Central Public Procurement Portal",
+    referenceNo: "NKDA/AI/CCTV/2026/028",
+    title: "AI Video Analytics & Real-Time Operational Dashboard Over Existing CCTV Feeds",
+    department: "Urban Smart Infrastructure",
+    organisation: "New Town Kolkata Development Authority (NKDA)",
+    category: "AI & Data Analytics",
+    district: "North 24 Parganas",
+    locationDetail: "New Town Action Area I, Kolkata",
+    publishedAt: "2026-12-22",
+    preBidDate: "2027-01-06",
+    submissionDeadline: "2027-01-24T15:00:00+05:30",
+    openingDate: "2027-01-27T11:00:00+05:30",
+    estimatedValueINR: 6200000,
+    emdINR: 124000,
+    tenderFeeINR: 3500,
+    officialUrl: "https://eprocure.gov.in/eprocure/app",
+    officialStatus: "Open",
+    summary:
+      "Software-only AI computer vision layer extracting crowd density, perimeter alerts, traffic bottlenecks, and real-time operational insights directly from NKDA's existing RTSP CCTV infrastructure.",
+    expertiseFitReason:
+      "Matches Deinrim Solutionss' AI & Video Analytics over existing CCTV/IoT feeds plus custom analytics dashboards.",
+    scopeOfWork: [
+      "Software inference pipeline over 80 existing RTSP camera streams (zero new cameras)",
+      "Real-time command dashboard with WhatsApp/email incident escalation",
+      "Historical analytics warehouse for peak-hour traffic and civic planning",
+    ],
+    requiredSkills: [
+      "Computer Vision / CCTV AI",
+      "Python",
+      "BI Dashboards & Data Migration",
+      "REST APIs",
+      "React",
+    ],
+    requiredCertifications: ["ISO 9001:2015"],
+    minExperienceYears: 4,
+    minTurnoverINR: 15000000,
+    gstRequired: true,
+    requiredDocuments: [
+      "Computer vision architecture proposal & latency benchmarks",
+      "Proof of prior AI/analytics or enterprise software deployments",
+    ],
+    riskFlags: [
+      "Minimum 92% detection accuracy benchmark required during 14-day pilot",
+    ],
+    documents: [
+      { id: "d71", name: "NKDA_AI_VideoAnalytics_028.pdf", type: "RFP / Scope", pages: 38, sizeKb: 1940, ocrUsed: false },
+    ],
+    events: [
+      { id: "e71", type: "Published", date: "2026-12-22", summary: "Software-only AI video analytics RFP posted." },
+    ],
+    evidence: [
+      {
+        field: "Hardware Exclusion",
+        page_reference: "RFP PDF, Page 5",
+        excerpt: "No camera hardware supply is part of this tender; analytics software must ingest existing RTSP CCTV streams.",
+      },
+    ],
+    lastVerifiedAt: "2026-12-31T07:30:00Z",
+  },
+  {
+    id: "dnr-erp-008",
+    sourceId: "wbtenders",
+    sourceName: "West Bengal e-Tender (legacy)",
+    referenceNo: "WBSEDCL/SAP/DATA/2026/167",
+    title: "SAP S/4HANA Data Modernization, Analytics Dashboard & Staff Augmentation",
+    department: "Power & Enterprise IT",
+    organisation: "State Energy Utilities Analytics Cell",
+    category: "Software & ERP",
+    district: "Hooghly",
+    locationDetail: "Bidyut Bhawan / Hooghly Regional Office",
+    publishedAt: "2026-12-17",
+    preBidDate: null,
+    submissionDeadline: "2027-01-13T16:00:00+05:30",
+    openingDate: "2027-01-15T11:30:00+05:30",
+    estimatedValueINR: 8100000,
+    emdINR: 162000,
+    tenderFeeINR: 5000,
+    officialUrl: "https://wbtenders.gov.in/",
+    officialStatus: "Open",
+    summary:
+      "Legacy siloed ERP data migration into SAP S/4HANA analytics models, accompanied by custom BI reporting dashboards and 2 pre-vetted SAP/QA specialists for 12 months.",
+    expertiseFitReason:
+      "Matches Deinrim Solutionss' SAP S/4HANA modernization, data analytics dashboards & IT staff augmentation.",
+    scopeOfWork: [
+      "ETL modernization from siloed SQL/CSV exports to SAP S/4HANA analytics views",
+      "Executive procurement & operations dashboards",
+      "Dedicated SAP consultant + QA automation engineer augmentation",
+    ],
+    requiredSkills: [
+      "SAP S/4HANA",
+      "BI Dashboards & Data Migration",
+      "Python",
+      "PostgreSQL",
+      "REST APIs",
+    ],
+    requiredCertifications: ["ISO 9001:2015"],
+    minExperienceYears: 5,
+    minTurnoverINR: 20000000,
+    gstRequired: true,
+    requiredDocuments: [
+      "Audited financials & consultant CV dossier",
+      "SAP / data modernization project references",
+    ],
+    riskFlags: [
+      "Requires named SAP specialist availability within 15 days of PO",
+    ],
+    documents: [
+      { id: "d81", name: "SAP_Modernization_167.pdf", type: "RFP / Scope", pages: 29, sizeKb: 1410, ocrUsed: false },
+    ],
+    events: [
+      { id: "e81", type: "Published", date: "2026-12-17", summary: "SAP modernization & analytics RFP published." },
+    ],
+    evidence: [
+      {
+        field: "Turnover Criteria",
+        page_reference: "RFP PDF, Page 10",
+        excerpt: "Average annual turnover must be at least Rs. 2.00 Crore over preceding three financial years.",
+      },
+    ],
+    lastVerifiedAt: "2026-12-31T08:45:00Z",
+  },
+];
+
+export const SAMPLE_TENDER_TEXTS = [
+  {
+    label: "WB ABDM Hospital HIMS Portal (WBHF/ABDM/2027/12)",
+    text: `NOTICE INVITING e-TENDER
+Organisation: State Digital Health Mission, West Bengal
+Tender Reference No: WBHF/ABDM/2027/12
+Location: Kolkata, West Bengal
+
+Page 1 — Summary
+Work: Design, Development & Deployment of ABDM-Compliant HIMS/LIMS Web Portal and Citizen PHR Mobile App (English & Bengali).
+Estimated Value: Rs. 48,00,000/- (excluding GST)
+EMD: Rs. 96,000/-
+Tender Fee: Rs. 2,500/-
+Submission Deadline: 20 January 2027 up to 05:00 PM IST
+
+Page 5 — Scope
+1. OPD/IPD hospital management & NABL lab workflow modules.
+2. ABHA ID verification & DPDP Act 2023 consent audit logging.
+3. Responsive patient portal and Android/iOS PHR app.
+
+Page 10 — Eligibility
+- Valid GST, PAN, and MSME Udyam / Incorporation certificate.
+- Minimum 3 years experience in healthcare/enterprise software development.
+- Average annual turnover >= Rs. 1.25 Crore over last 3 FYs.
+- ISO 9001:2015 certification required.`,
+  },
+  {
+    label: "Tourism Google/Meta Ads & SEO (WBTDCL/DM/2027/05)",
+    text: `e-TENDER NOTICE
+Organisation: West Bengal Tourism Promotion Board
+Ref: WBTDCL/DM/2027/05
+Location: Kolkata, West Bengal
+
+Page 1 — Scope & Financials
+Annual retainer for Google Ads, Meta Ads (Facebook/Instagram), Microsoft/Bing Ads management, technical SEO audits, and GA4 conversion analytics.
+Estimated Agency Retainer: Rs. 18,00,000/-
+EMD: Rs. 36,000/-
+Closing Date: 11 January 2027, 03:00 PM IST.
+
+Page 4 — Qualification
+- Minimum 3 years in performance marketing & SEO campaigns.
+- Demonstrate measurable CPL reduction / ROAS improvement case studies.
+- Turnover requirement: Rs. 50 Lakh average last 3 FYs. GST mandatory.`,
+  },
+];
 
 export const INITIAL_NOTIFICATION_PREFS: NotificationPrefs = {
   whatsappOptIn: true,
@@ -348,782 +985,98 @@ export const INITIAL_NOTIFICATION_PREFS: NotificationPrefs = {
   },
 };
 
-export const INITIAL_TENDERS: TenderRecord[] = [
-  {
-    id: "tnd-wb-001",
-    sourceId: "wbtenders",
-    sourceName: "West Bengal e-Tender (legacy)",
-    referenceNo: "NIT/WBUDMA/IT/2026-27/114",
-    title: "Design, Development & 3-Year AMC of Municipal Grievance & Trade License Web Portal",
-    department: "Urban Development & Municipal Affairs",
-    organisation: "State Urban Development Agency (SUDA), West Bengal",
-    category: "Website services",
-    district: "North 24 Parganas",
-    locationDetail: "Salt Lake Sector III, Bidhannagar, Kolkata",
-    publishedAt: "2026-12-18",
-    preBidDate: "2027-01-03",
-    submissionDeadline: "2027-01-14T16:00:00+05:30",
-    openingDate: "2027-01-16T12:00:00+05:30",
-    estimatedValueINR: 4200000,
-    emdINR: 84000,
-    tenderFeeINR: 2500,
-    officialUrl: "https://wbtenders.gov.in/",
-    officialStatus: "Open",
-    summary:
-      "End-to-end redesign and rebuild of the unified municipal citizen grievance and trade license renewal portal covering 28 urban local bodies. Requires GIGW 3.0 accessibility compliance, role-based officer workflows, SMS/payment gateway integration, and 3 years of post-launch AMC.",
-    scopeOfWork: [
-      "Responsive bilingual (English & Bengali) citizen portal complying with GIGW 3.0 & WCAG 2.1 AA",
-      "REST API integration with West Bengal e-District, GRIPS payment gateway, and SMS notification server",
-      "Officer dashboard with SLA escalation tracking and exportable MIS reports",
-      "36-month Annual Maintenance Contract with 99.5% uptime SLA and onsite support desk in Salt Lake",
-    ],
-    requiredSkills: ["PHP", "Laravel", "MySQL", "React", "WCAG / GIGW 3.0", "REST APIs", "Linux Administration"],
-    requiredCertifications: ["ISO 9001:2015"],
-    minExperienceYears: 5,
-    minTurnoverINR: 15000000,
-    gstRequired: true,
-    requiredDocuments: [
-      "Valid GST Registration & last 4 quarterly GSTR-3B returns",
-      "Company PAN & audited balance sheets (FY 2023–24, 2024–25, 2025–26)",
-      "Work order + completion certificate for at least 2 government/PSU web portals ≥ ₹15 Lakh",
-      "CERT-In security audit commitment declaration (Annexure IV)",
-      "Signed BOQ financial bid sheet & EMD payment receipt",
-    ],
-    riskFlags: [
-      "Mandatory third-party CERT-In empanelled security audit before go-live (cost borne by bidder)",
-      "Onsite helpdesk resource required in Bidhannagar during business hours",
-    ],
-    documents: [
-      { id: "d1", name: "NIT_114_SUDA_Portal.pdf", type: "NIT Notice", pages: 14, sizeKb: 840, ocrUsed: false },
-      { id: "d2", name: "RFP_Scope_GIGW_Annexures.pdf", type: "RFP / Scope", pages: 48, sizeKb: 2450, ocrUsed: false },
-      { id: "d3", name: "BOQ_TradeLicense_2026.xls", type: "BOQ", pages: 3, sizeKb: 192, ocrUsed: false },
-      { id: "d4", name: "Corrigendum_I_Deadline_Ext.pdf", type: "Corrigendum", pages: 2, sizeKb: 215, ocrUsed: true },
-    ],
-    events: [
-      {
-        id: "e1",
-        type: "Published",
-        date: "2026-12-18",
-        summary: "Initial NIT published on West Bengal e-Tender portal.",
-      },
-      {
-        id: "e2",
-        type: "Deadline Extended",
-        date: "2026-12-27",
-        summary: "Corrigendum I extended bid submission deadline by 5 days following bidder requests on GRIPS specs.",
-        previousDeadline: "2027-01-09T16:00:00+05:30",
-        newDeadline: "2027-01-14T16:00:00+05:30",
-      },
-    ],
-    evidence: [
-      {
-        field: "Estimated Value",
-        page_reference: "NIT PDF, Page 2",
-        excerpt: "Estimated value of work put to tender: Rs. 42,00,000/- (exclusive of applicable GST).",
-      },
-      {
-        field: "Turnover Requirement",
-        page_reference: "RFP PDF, Page 11 (Clause 4.3)",
-        excerpt: "Average annual financial turnover during the last 3 financial years should be at least Rs. 1.50 Crore.",
-      },
-      {
-        field: "Experience Criteria",
-        page_reference: "RFP PDF, Page 12 (Clause 4.5)",
-        excerpt: "Minimum 5 years operational experience in software/web portal development for govt or PSU entities.",
-      },
-    ],
-    lastVerifiedAt: "2026-12-31T08:45:00Z",
-  },
-  {
-    id: "tnd-wb-002",
-    sourceId: "tenders_wb",
-    sourceName: "West Bengal Tender Portal",
-    referenceNo: "WBEIDC/SOFT/2026/089",
-    title: "Custom ERP & Laboratory Inventory Management Software for State Agriculture Testing Labs",
-    department: "Agriculture & Allied Services",
-    organisation: "West Bengal Electronics Industry Dev. Corp. (Webel)",
-    category: "Software development",
-    district: "Kolkata",
-    locationDetail: "Salt Lake / Dalhousie Central Office, Kolkata",
-    publishedAt: "2026-12-22",
-    preBidDate: "2026-12-30",
-    submissionDeadline: "2027-01-03T15:00:00+05:30",
-    openingDate: "2027-01-05T11:30:00+05:30",
-    estimatedValueINR: 6500000,
-    emdINR: 130000,
-    tenderFeeINR: 5000,
-    officialUrl: "https://tenders.wb.gov.in/",
-    officialStatus: "Open",
-    summary:
-      "Development and cloud deployment of a unified ERP covering soil sample intake, lab calibration schedules, reagent inventory, barcode tracking, and farmer test certificate delivery across 19 district laboratories.",
-    scopeOfWork: [
-      "Web-based ERP modules for sample intake, lab workflow, reagent stock, and billing reconciliation",
-      "QR-code enabled digital soil test reports with bilingual Bengali/English PDF generation",
-      "API sync with central Krishi portal and SMS gateway",
-      "User training workshops at Kolkata, Burdwan, and Siliguri hubs",
-    ],
-    requiredSkills: ["Laravel", "PostgreSQL", "React", "TypeScript", "REST APIs", "AWS"],
-    requiredCertifications: ["ISO 9001:2015"],
-    minExperienceYears: 4,
-    minTurnoverINR: 20000000,
-    gstRequired: true,
-    requiredDocuments: [
-      "Audited Turnover Certificate with UDIN for last 3 financial years",
-      "Completion certificates for custom ERP/MIS deployments",
-      "Non-blacklisting self-declaration on Rs. 100 non-judicial stamp paper",
-      "Team CVs (Solution Architect, Lead Backend, QA Lead)",
-    ],
-    riskFlags: [
-      "Short deadline: closing within 72 hours — rapid internal approval needed",
-      "2-month phased UAT milestone with 0.5% weekly liquidated damages clause",
-    ],
-    documents: [
-      { id: "d21", name: "WBEIDC_089_NIT_ERP.pdf", type: "NIT Notice", pages: 18, sizeKb: 1120, ocrUsed: false },
-      { id: "d22", name: "Functional_Spec_Labs.pdf", type: "RFP / Scope", pages: 62, sizeKb: 3180, ocrUsed: false },
-    ],
-    events: [
-      {
-        id: "e21",
-        type: "Published",
-        date: "2026-12-22",
-        summary: "Tender published under Software Development category.",
-      },
-      {
-        id: "e22",
-        type: "Pre-Bid Update",
-        date: "2026-12-30",
-        summary: "Pre-bid minutes clarified barcode printer models supplied separately by district labs.",
-      },
-    ],
-    evidence: [
-      {
-        field: "Submission Deadline",
-        page_reference: "NIT PDF, Page 3",
-        excerpt: "Online bid submission ends on 03 January 2027 at 03:00 PM IST.",
-      },
-      {
-        field: "Estimated Value",
-        page_reference: "NIT PDF, Page 1",
-        excerpt: "Estimated Contract Value: Rs. 65.00 Lakh (INR Sixty-Five Lakh only).",
-      },
-    ],
-    lastVerifiedAt: "2026-12-31T09:00:00Z",
-  },
-  {
-    id: "tnd-wb-003",
-    sourceId: "wbtenders",
-    sourceName: "West Bengal e-Tender (legacy)",
-    referenceNo: "DHS/WB/MOB/2026-27/42",
-    title: "Android & iOS Field Inspection Mobile App for Rural Health Sub-Centres",
-    department: "Health & Family Welfare",
-    organisation: "Department of Health & Family Welfare, Govt. of WB",
-    category: "Mobile applications",
-    district: "Kolkata",
-    locationDetail: "Swasthya Bhawan, Sector V, Salt Lake",
-    publishedAt: "2026-12-19",
-    preBidDate: "2027-01-04",
-    submissionDeadline: "2027-01-19T17:00:00+05:30",
-    openingDate: "2027-01-21T11:00:00+05:30",
-    estimatedValueINR: 2800000,
-    emdINR: 56000,
-    tenderFeeINR: 1500,
-    officialUrl: "https://wbtenders.gov.in/",
-    officialStatus: "Open",
-    summary:
-      "Offline-first mobile application for district health officers to record inspection checklists, geo-tagged photos, cold-chain temperature logs, and instant escalations with background sync.",
-    scopeOfWork: [
-      "Cross-platform Flutter/React Native app for Android 11+ and iOS 16+ with offline SQLite sync",
-      "Geo-fenced attendance and timestamped photo evidence capture",
-      "Web admin dashboard with district heatmap and PDF inspection export",
-      "Play Store & App Store deployment plus 24 months bug-fix support",
-    ],
-    requiredSkills: ["Flutter", "React Native", "REST APIs", "MySQL", "GIS / Mapping"],
-    requiredCertifications: [],
-    minExperienceYears: 3,
-    minTurnoverINR: 8000000,
-    gstRequired: true,
-    requiredDocuments: [
-      "Published app store links for at least 2 live production mobile apps",
-      "PAN, GST, Udyam/Certificate of Incorporation",
-      "Financial bid template (BOQ)",
-    ],
-    riskFlags: [
-      "Source-code handover and IP transfer to Government of West Bengal mandatory on completion",
-    ],
-    documents: [
-      { id: "d31", name: "Swasthya_MobileApp_RFP.pdf", type: "RFP / Scope", pages: 36, sizeKb: 1640, ocrUsed: false },
-    ],
-    events: [
-      { id: "e31", type: "Published", date: "2026-12-19", summary: "Open e-Tender published for mobile app development." },
-    ],
-    evidence: [
-      {
-        field: "Offline Sync",
-        page_reference: "RFP PDF, Page 14 (Section 3.2)",
-        excerpt: "Application must retain up to 7 days of encrypted inspection records locally without cellular connectivity.",
-      },
-      {
-        field: "Turnover",
-        page_reference: "RFP PDF, Page 7",
-        excerpt: "Minimum annual turnover of Rs. 80 Lakh in any two of the last three financial years.",
-      },
-    ],
-    lastVerifiedAt: "2026-12-31T08:45:00Z",
-  },
-  {
-    id: "tnd-wb-004",
-    sourceId: "cppp",
-    sourceName: "Central Public Procurement Portal",
-    referenceNo: "CSIR-IICB/SEC/VAPT/2026/19",
-    title: "Annual Cybersecurity Audit, Web/API VAPT & SOC Readiness Assessment",
-    department: "Scientific Research & Autonomous Bodies",
-    organisation: "Central Research Institute, Jadavpur, Kolkata",
-    category: "Cybersecurity",
-    district: "Kolkata",
-    locationDetail: "Jadavpur, South Kolkata",
-    publishedAt: "2026-12-15",
-    preBidDate: null,
-    submissionDeadline: "2027-01-08T14:00:00+05:30",
-    openingDate: "2027-01-09T14:30:00+05:30",
-    estimatedValueINR: 1850000,
-    emdINR: 37000,
-    tenderFeeINR: null,
-    officialUrl: "https://eprocure.gov.in/eprocure/app",
-    officialStatus: "Open",
-    summary:
-      "Comprehensive vulnerability assessment and penetration testing of 12 public-facing web portals, 4 REST APIs, and internal campus firewall configuration, plus re-testing and safe-to-host certification.",
-    scopeOfWork: [
-      "Black-box and grey-box VAPT against OWASP Top 10 and API Security Top 10",
-      "Network perimeter audit and remediation validation re-test",
-      "Issuance of formal Safe-to-Host certificates valid for 12 months",
-    ],
-    requiredSkills: ["VAPT", "OWASP", "ISO 27001", "Linux Administration"],
-    requiredCertifications: ["CERT-In Empanelled", "ISO 27001"],
-    minExperienceYears: 5,
-    minTurnoverINR: 10000000,
-    gstRequired: true,
-    requiredDocuments: [
-      "Valid CERT-In empanelment certificate (mandatory hard condition)",
-      "CEH / OSCP certified auditor roster",
-      "3 past VAPT engagement completion certificates",
-    ],
-    riskFlags: [
-      "Hard eligibility gate: Bidder MUST be currently empanelled by CERT-In",
-      "Tender document fee not stated on notice summary — confirm inside annexure",
-    ],
-    documents: [
-      { id: "d41", name: "IICB_VAPT_Tender_2026.pdf", type: "NIT Notice", pages: 22, sizeKb: 960, ocrUsed: false },
-    ],
-    events: [
-      { id: "e41", type: "Published", date: "2026-12-15", summary: "Published via CPPP eProcure portal." },
-    ],
-    evidence: [
-      {
-        field: "CERT-In Requirement",
-        page_reference: "NIT PDF, Page 5 (Clause 2.1)",
-        excerpt: "Only CERT-In empanelled information security auditing organisations are eligible to participate.",
-      },
-    ],
-    lastVerifiedAt: "2026-12-31T07:30:00Z",
-  },
-  {
-    id: "tnd-wb-005",
-    sourceId: "tenders_wb",
-    sourceName: "West Bengal Tender Portal",
-    referenceNo: "HMC/IT/AMC/2026-27/077",
-    title: "Comprehensive IT Helpdesk, Desktop & Server AMC across 5 Borough Offices",
-    department: "Municipal Administration",
-    organisation: "Howrah Municipal Corporation",
-    category: "IT support / AMC",
-    district: "Howrah",
-    locationDetail: "Mahatma Gandhi Road, Howrah",
-    publishedAt: "2026-12-20",
-    preBidDate: "2027-01-02",
-    submissionDeadline: "2027-01-11T16:30:00+05:30",
-    openingDate: "2027-01-13T12:00:00+05:30",
-    estimatedValueINR: 1650000,
-    emdINR: 33000,
-    tenderFeeINR: 1000,
-    officialUrl: "https://tenders.wb.gov.in/",
-    officialStatus: "Open",
-    summary:
-      "Annual maintenance contract covering 190 desktops, 4 departmental Linux/Windows servers, 32 networked printers, and a 3-person L1/L2 onsite support desk across Howrah HQ and borough offices.",
-    scopeOfWork: [
-      "Deploy 3 full-time onsite IT technicians with 4-hour critical response SLA",
-      "Quarterly preventive maintenance, OS patching, antivirus renewal, and backup verification",
-      "Ticket logging dashboard with monthly SLA compliance reports",
-    ],
-    requiredSkills: ["Helpdesk SLA", "Linux Administration", "LAN / Structured Cabling"],
-    requiredCertifications: ["MSME Udyam"],
-    minExperienceYears: 3,
-    minTurnoverINR: 5000000,
-    gstRequired: true,
-    requiredDocuments: [
-      "ESIC & EPFO registration certificates for deployed manpower",
-      "GST registration & previous year IT AMC work orders",
-      "Spare-parts availability undertaking",
-    ],
-    riskFlags: [
-      "Requires ESIC/EPFO compliance verification for onsite support staff",
-    ],
-    documents: [
-      { id: "d51", name: "HMC_AMC_077_Terms.pdf", type: "NIT Notice", pages: 16, sizeKb: 720, ocrUsed: true },
-    ],
-    events: [
-      { id: "e51", type: "Published", date: "2026-12-20", summary: "AMC tender published for FY 2026-27." },
-    ],
-    evidence: [
-      {
-        field: "Response SLA",
-        page_reference: "NIT PDF, Page 9 (OCR extracted)",
-        excerpt: "Resolution time for critical server downtime shall not exceed 4 business hours; penalty Rs. 500/hr thereafter.",
-      },
-    ],
-    lastVerifiedAt: "2026-12-31T09:00:00Z",
-  },
-  {
-    id: "tnd-wb-006",
-    sourceId: "wbtenders",
-    sourceName: "West Bengal e-Tender (legacy)",
-    referenceNo: "WBTDCL/CLD/2026/203",
-    title: "Managed Cloud Hosting, Migration & Automated Backup for Tourism Booking Suite",
-    department: "Tourism Department",
-    organisation: "West Bengal Tourism Development Corporation Ltd.",
-    category: "Cloud services",
-    district: "North 24 Parganas",
-    locationDetail: "New Town Action Area II, Kolkata",
-    publishedAt: "2026-12-24",
-    preBidDate: "2027-01-06",
-    submissionDeadline: "2027-01-22T15:00:00+05:30",
-    openingDate: "2027-01-25T11:00:00+05:30",
-    estimatedValueINR: 5400000,
-    emdINR: 108000,
-    tenderFeeINR: 3000,
-    officialUrl: "https://wbtenders.gov.in/",
-    officialStatus: "Open",
-    summary:
-      "Migration of existing tourism property booking platform and MySQL databases to MeitY-empanelled Indian cloud regions, including WAF, CDN, daily offsite encrypted backups, and 24x7 managed monitoring for 24 months.",
-    scopeOfWork: [
-      "Zero-downtime migration from legacy VPS to auto-scaling MeitY-empanelled cloud",
-      "Configure WAF, DDoS protection, SSL automation, and cross-region disaster recovery",
-      "Monthly cost optimisation review and 24x7 incident response",
-    ],
-    requiredSkills: ["AWS", "Azure", "NIC Cloud / MeghRaj", "Linux Administration", "MySQL"],
-    requiredCertifications: ["ISO 9001:2015", "ISO 27001"],
-    minExperienceYears: 4,
-    minTurnoverINR: 20000000,
-    gstRequired: true,
-    requiredDocuments: [
-      "Proof of MeitY-empanelled cloud partnership or reseller authorisation",
-      "Architecture migration diagram & DR RTO/RPO SLA commitment",
-      "Audited financials & GST compliance proof",
-    ],
-    riskFlags: [
-      "Data residency strictly within India regions only (MeitY-empanelled CSP mandatory)",
-    ],
-    documents: [
-      { id: "d61", name: "WBTDCL_Cloud_RFP_203.pdf", type: "RFP / Scope", pages: 44, sizeKb: 1980, ocrUsed: false },
-    ],
-    events: [
-      { id: "e61", type: "Published", date: "2026-12-24", summary: "Cloud migration & managed hosting RFP published." },
-    ],
-    evidence: [
-      {
-        field: "Cloud Residency",
-        page_reference: "RFP PDF, Page 17",
-        excerpt: "All citizen booking records and backups must reside solely within MeitY-empanelled Tier-3 data centres located in India.",
-      },
-    ],
-    lastVerifiedAt: "2026-12-31T08:45:00Z",
-  },
-  {
-    id: "tnd-wb-007",
-    sourceId: "wbtenders",
-    sourceName: "West Bengal e-Tender (legacy)",
-    referenceNo: "DM/SILI/DIG/2026/051",
-    title: "Scanning, OCR Indexing & Archival Digitisation of 18 Lakh Land Registry Pages",
-    department: "Land & Land Reforms",
-    organisation: "District Collectorate, Darjeeling (Siliguri Sub-Division)",
-    category: "Digitisation",
-    district: "Darjeeling",
-    locationDetail: "Siliguri & Matigara Record Rooms",
-    publishedAt: "2026-12-10",
-    preBidDate: null,
-    submissionDeadline: "2027-01-05T14:00:00+05:30",
-    openingDate: "2027-01-07T11:00:00+05:30",
-    estimatedValueINR: 3600000,
-    emdINR: 72000,
-    tenderFeeINR: 2000,
-    officialUrl: "https://wbtenders.gov.in/",
-    officialStatus: "Open",
-    summary:
-      "Onsite high-speed planetary scanning of fragile bound land records, image deskewing, metadata tagging in Bengali/English, OCR layer indexing, and bulk ingestion into the district DMS.",
-    scopeOfWork: [
-      "300 DPI colour/grayscale scanning of ~18,00,000 archival pages onsite",
-      "Dual-pass metadata entry (plot no, mouza, year, owner) with 99.5% QC accuracy",
-      "PDF/A searchable output with checksum manifest on dual RAID backup drives",
-    ],
-    requiredSkills: ["OCR Pipeline", "Document Management", "MySQL"],
-    requiredCertifications: ["ISO 9001:2015"],
-    minExperienceYears: 4,
-    minTurnoverINR: 12000000,
-    gstRequired: true,
-    requiredDocuments: [
-      "Past digitisation work orders totalling ≥ 10 lakh pages",
-      "List of owned high-speed overhead/book scanners",
-    ],
-    riskFlags: [
-      "Physical fragile documents cannot leave district record room premises",
-    ],
-    documents: [
-      { id: "d71", name: "Siliguri_LandRecords_NIT.pdf", type: "NIT Notice", pages: 12, sizeKb: 640, ocrUsed: true },
-    ],
-    events: [
-      { id: "e71", type: "Published", date: "2026-12-10", summary: "Digitisation tender published for Siliguri record room." },
-    ],
-    evidence: [
-      {
-        field: "Accuracy Target",
-        page_reference: "NIT PDF, Page 6",
-        excerpt: "Data entry metadata accuracy shall not fall below 99.5% on random 5% supervisory sampling.",
-      },
-    ],
-    lastVerifiedAt: "2026-12-31T08:45:00Z",
-  },
-  {
-    id: "tnd-wb-008",
-    sourceId: "tenders_wb",
-    sourceName: "West Bengal Tender Portal",
-    referenceNo: "DGP/IT/NET/2026/098",
-    title: "Structured LAN Cabling, Wi-Fi 6 & Firewall Deployment for Durgapur Polytechnic Campus",
-    department: "Technical Education & Training",
-    organisation: "Durgapur Institute & Polytechnic Directorate",
-    category: "Networking",
-    district: "Paschim Bardhaman",
-    locationDetail: "City Centre, Durgapur",
-    publishedAt: "2026-12-16",
-    preBidDate: "2026-12-28",
-    submissionDeadline: "2027-01-12T17:00:00+05:30",
-    openingDate: "2027-01-14T11:30:00+05:30",
-    estimatedValueINR: 4850000,
-    emdINR: 97000,
-    tenderFeeINR: 2500,
-    officialUrl: "https://tenders.wb.gov.in/",
-    officialStatus: "Open",
-    summary:
-      "Turnkey supply, laying, termination, and commissioning of Cat6A fibre backbone, 48 managed Wi-Fi 6 access points, dual-HA NGFW firewall appliance, and 3 years comprehensive onsite warranty.",
-    scopeOfWork: [
-      "Supply & install 12-core single-mode OFC across 4 academic blocks",
-      "Deploy 48 enterprise Wi-Fi 6 APs with central controller & captive portal",
-      "Configure redundant firewall appliances with VLAN segmentation",
-    ],
-    requiredSkills: ["Cisco / FortiGate", "LAN / Structured Cabling"],
-    requiredCertifications: ["OEM Authorisation"],
-    minExperienceYears: 5,
-    minTurnoverINR: 25000000,
-    gstRequired: true,
-    requiredDocuments: [
-      "Manufacturer Authorisation Form (MAF) specific to this tender reference",
-      "Experience certificates for campus Wi-Fi/OFC projects",
-    ],
-    riskFlags: [
-      "Tender-specific Manufacturer Authorisation Form (MAF) required from OEM before deadline",
-    ],
-    documents: [
-      { id: "d81", name: "DGP_Campus_Net_098.pdf", type: "RFP / Scope", pages: 28, sizeKb: 1480, ocrUsed: false },
-    ],
-    events: [
-      { id: "e81", type: "Published", date: "2026-12-16", summary: "Turnkey networking NIT published." },
-    ],
-    evidence: [
-      {
-        field: "Turnover Criteria",
-        page_reference: "RFP PDF, Page 8",
-        excerpt: "Average annual turnover of Rs. 2.50 Crore during preceding three financial years.",
-      },
-    ],
-    lastVerifiedAt: "2026-12-31T09:00:00Z",
-  },
-  {
-    id: "tnd-wb-009",
-    sourceId: "cppp",
-    sourceName: "Central Public Procurement Portal",
-    referenceNo: "WB/EDU/HW/2026/312",
-    title: "Supply, Installation & Warranty of 120 Desktop Workstations and 8 Rack Servers",
-    department: "Higher Education",
-    organisation: "State University Examination Cell, Hooghly",
-    category: "IT hardware",
-    district: "Hooghly",
-    locationDetail: "Chinsurah, Hooghly",
-    publishedAt: "2026-12-21",
-    preBidDate: null,
-    submissionDeadline: "2027-01-16T15:00:00+05:30",
-    openingDate: "2027-01-18T11:00:00+05:30",
-    estimatedValueINR: 11200000,
-    emdINR: 224000,
-    tenderFeeINR: 5000,
-    officialUrl: "https://eprocure.gov.in/eprocure/app",
-    officialStatus: "Open",
-    summary:
-      "Bulk procurement of 120 commercial desktop systems (Core i7, 16GB RAM, 512GB NVMe SSD) and 8 dual-socket rack servers with 3-year next-business-day onsite OEM warranty.",
-    scopeOfWork: [
-      "Supply and bench-testing of 120 desktops and 8 rack servers",
-      "Rack mounting, BIOS configuration, and basic OS imaging",
-      "3-year onsite comprehensive OEM warranty",
-    ],
-    requiredSkills: ["OEM Supply", "LAN / Structured Cabling"],
-    requiredCertifications: ["OEM Authorisation", "ISO 9001:2015"],
-    minExperienceYears: 5,
-    minTurnoverINR: 50000000,
-    gstRequired: true,
-    requiredDocuments: [
-      "Valid OEM MAF & service centre list in West Bengal",
-      "Minimum Rs. 5 Crore turnover proof",
-    ],
-    riskFlags: [
-      "High turnover requirement (₹5 Cr) — software-only agencies should skip this hardware tender",
-      "Estimated value exceeds typical agency range",
-    ],
-    documents: [
-      { id: "d91", name: "University_HW_312.pdf", type: "NIT Notice", pages: 20, sizeKb: 920, ocrUsed: false },
-    ],
-    events: [
-      { id: "e91", type: "Published", date: "2026-12-21", summary: "Hardware supply tender published on CPPP." },
-    ],
-    evidence: [
-      {
-        field: "Turnover Requirement",
-        page_reference: "NIT PDF, Page 4",
-        excerpt: "Minimum average annual turnover of Rs. 5.00 Crore in IT hardware supply over last 3 FYs.",
-      },
-    ],
-    lastVerifiedAt: "2026-12-31T07:30:00Z",
-  },
-  {
-    id: "tnd-wb-010",
-    sourceId: "wbtenders",
-    sourceName: "West Bengal e-Tender (legacy)",
-    referenceNo: "WBMSME/CON/2026/018",
-    title: "IT Architecture Advisory & Digital Transformation Roadmap for MSME Cluster Portal",
-    department: "Micro, Small & Medium Enterprises",
-    organisation: "Directorate of MSME & Textiles, West Bengal",
-    category: "IT consultancy",
-    district: "Kolkata",
-    locationDetail: "Shilpa Sadan, Camac Street, Kolkata",
-    publishedAt: "2026-12-08",
-    preBidDate: "2026-12-18",
-    submissionDeadline: "2027-01-02T16:00:00+05:30",
-    openingDate: null,
-    estimatedValueINR: 2200000,
-    emdINR: 44000,
-    tenderFeeINR: 1000,
-    officialUrl: "https://wbtenders.gov.in/",
-    officialStatus: "Cancelled",
-    summary:
-      "Advisory engagement to produce enterprise architecture blueprints, RFP technical specifications, and vendor evaluation criteria for upgrading the state MSME cluster subsidy portal.",
-    scopeOfWork: [
-      "As-is systems assessment across 6 regional directorates",
-      "Target microservices architecture, API governance, and data security guidelines",
-      "Draft technical RFP & cost benchmark document",
-    ],
-    requiredSkills: ["Enterprise Architecture", "REST APIs", "AWS"],
-    requiredCertifications: ["ISO 9001:2015"],
-    minExperienceYears: 6,
-    minTurnoverINR: 15000000,
-    gstRequired: true,
-    requiredDocuments: ["Team CV portfolio", "Past consulting deliverables"],
-    riskFlags: ["Tender CANCELLED by issuing authority on 29 Dec 2026 due to revised scope"],
-    documents: [
-      { id: "d101", name: "MSME_Cancellation_Notice_018.pdf", type: "Corrigendum", pages: 1, sizeKb: 145, ocrUsed: false },
-    ],
-    events: [
-      { id: "e101", type: "Published", date: "2026-12-08", summary: "Consultancy RFP published." },
-      {
-        id: "e102",
-        type: "Cancelled",
-        date: "2026-12-29",
-        summary: "Cancelled by Directorate of MSME due to administrative revision. Fresh NIT expected Q1 2027.",
-      },
-    ],
-    evidence: [
-      {
-        field: "Official Status",
-        page_reference: "Cancellation Notice, Page 1",
-        excerpt: "NIT WBMSME/CON/2026/018 stands cancelled due to revision in functional scope. EMD if paid shall be refunded.",
-      },
-    ],
-    lastVerifiedAt: "2026-12-31T08:45:00Z",
-  },
-];
-
-export const SAMPLE_TENDER_TEXTS = [
-  {
-    label: "WB Municipal Portal Redesign (NIT/KMC/IT/2027/04)",
-    text: `NOTICE INVITING e-TENDER
-Organisation: Kolkata Municipal e-Governance Cell
-Tender Reference No: NIT/KMC/IT/2027/04
-Location: Kolkata, West Bengal
-
-Page 1 — Tender Summary
-Name of Work: Design, Development, Cloud Deployment & 2-Year AMC of Citizens Water Tax & Birth Certificate Portal (English & Bengali).
-Estimated Value put to Tender: Rs. 34,50,000/- (excluding GST)
-Earnest Money Deposit (EMD): Rs. 69,000/- via online GRIPS portal
-Tender Fee: Rs. 2,000/- (non-refundable)
-Publication Date: 28 December 2026
-Pre-bid Meeting: 06 January 2027 at 02:30 PM
-Last Date of Bid Submission: 18 January 2027 up to 05:00 PM IST
-Technical Bid Opening: 20 January 2027 at 11:30 AM IST
-
-Page 4 — Scope of Work
-1. Redesign responsive citizen portal compliant with GIGW 3.0 and WCAG 2.1 Level AA.
-2. Build admin workflows using Laravel/PHP or Node.js with PostgreSQL/MySQL database.
-3. Integrate West Bengal GRIPS payment gateway and SMS OTP alerts.
-4. Provide 24 months post-go-live AMC with 99.5% uptime SLA.
-
-Page 9 — Eligibility Criteria
-- Bidder must have valid GST registration, PAN, and Certificate of Incorporation in India.
-- Minimum 4 years of operational experience in web portal or e-governance software development.
-- Average annual financial turnover during the last 3 financial years shall not be less than Rs. 1.25 Crore.
-- Must hold valid ISO 9001:2015 certification.
-- Submit at least 2 completion certificates of govt/PSU web applications each valued at Rs. 10 Lakh or above.
-
-Page 14 — Mandatory Documents & Special Clauses
-- Annexure I: Signed Technical Bid Undertaking & Non-Blacklisting Affidavit.
-- Annexure II: Audited Balance Sheets (FY 2023-24 to 2025-26) with CA UDIN.
-- Mandatory CERT-In empanelled security audit certificate prior to production launch (cost borne by contractor).
-- Liquidated damages at 0.5% per week of delay up to a maximum of 10%.`,
-  },
-  {
-    label: "Siliguri Hospital LAN & AMC (Short Notice)",
-    text: `e-TENDER NOTICE (SHORT NOTICE)
-Issuing Authority: Office of the Medical Superintendent, North Bengal District Hospital
-Ref: NBH/IT/LAN/2026-27/88
-District: Darjeeling (Siliguri), West Bengal
-
-Section 1 (Page 1): Work & Financials
-Supply, installation and testing of structured Cat6A cabling (240 nodes), 18 managed PoE switches, and 1-year onsite warranty.
-Estimated Cost: Not stated in summary notice (refer BOQ).
-EMD: Rs. 45,000/-
-Bid Submission Deadline: 06 January 2027, 03:00 PM IST.
-
-Section 2 (Page 3): Qualification
-- Minimum 3 years experience in campus networking projects.
-- GST registration and valid OEM Manufacturer Authorisation Form (MAF) mandatory.
-- Turnover requirement: Rs. 75 Lakh average over last 3 years.
-- Note: Bidder must visit site before quoting; no claim for cabling distance mismatch accepted later.`,
-  },
-];
-
 export const INITIAL_NOTIFICATION_LOGS: NotificationLogItem[] = [
   {
     id: "n1",
     channel: "WhatsApp",
-    eventType: "Deadline 72h away",
-    tenderTitle: "Custom ERP & Laboratory Inventory Management Software",
-    tenderRef: "WBEIDC/SOFT/2026/089",
-    sentAt: "2026-12-31 08:30 IST",
+    eventType: "High-relevance match",
+    tenderTitle: "ABDM-Compliant HIMS/CIMS Rollout",
+    tenderRef: "WBHF/ABDM/HIMS/2026-27/108",
+    sentAt: "2026-12-31 09:12 IST",
     status: "Read",
   },
   {
     id: "n2",
     channel: "WhatsApp",
-    eventType: "Deadline extended",
-    tenderTitle: "Municipal Grievance & Trade License Web Portal",
-    tenderRef: "NIT/WBUDMA/IT/2026-27/114",
-    sentAt: "2026-12-27 16:14 IST",
+    eventType: "Deadline 5 days away",
+    tenderTitle: "Performance Marketing (Google/Meta/Bing Ads) & SEO",
+    tenderRef: "WBTDCL/DM/SEO/2026/091",
+    sentAt: "2026-12-31 08:30 IST",
     status: "Read",
   },
   {
     id: "n3",
     channel: "Email",
-    eventType: "Cancellation notice",
-    tenderTitle: "IT Architecture Advisory & Digital Transformation Roadmap",
-    tenderRef: "WBMSME/CON/2026/018",
-    sentAt: "2026-12-29 18:02 IST",
+    eventType: "New expertise match",
+    tenderTitle: "Automated Business & Startup Web Directory Portal",
+    tenderRef: "WBMSME/DIR/WEB/2026-27/119",
+    sentAt: "2026-12-23 14:20 IST",
     status: "Delivered",
-  },
-  {
-    id: "n4",
-    channel: "WhatsApp",
-    eventType: "New high-relevance tender",
-    tenderTitle: "Android & iOS Field Inspection Mobile App",
-    tenderRef: "DHS/WB/MOB/2026-27/42",
-    sentAt: "2026-12-19 11:20 IST",
-    status: "Read",
   },
 ];
 
 export const INITIAL_AUDIT_LOGS: AuditLogItem[] = [
   {
     id: "a1",
-    timestamp: "2026-12-31 09:00:14",
-    actor: "source_sync_worker",
-    action: "SYNC_COMPLETED",
-    entity: "tenders.wb.gov.in",
-    detail: "Imported 98 notices, updated 11 records, duplicate rate 0.8%.",
+    timestamp: "2026-12-31 10:12:00",
+    actor: "expertise_filter",
+    action: "NON_EXPERTISE_PURGED",
+    entity: "catalog",
+    detail: "Removed hardware, LAN cabling, VAPT, physical scanning & desktop AMC tenders. Retained 6 core Deinrim domains.",
   },
   {
     id: "a2",
-    timestamp: "2026-12-31 08:45:09",
+    timestamp: "2026-12-31 09:10:04",
     actor: "source_sync_worker",
     action: "SYNC_COMPLETED",
     entity: "wbtenders.gov.in",
-    detail: "Imported 142 notices, updated 18 records, 1 PDF queued for OCR.",
+    detail: "Synced curated health-tech, ERP, web directory & mobile tenders.",
   },
   {
     id: "a3",
-    timestamp: "2026-12-29 17:58:22",
-    actor: "corrigendum_monitor",
-    action: "STATUS_CHANGED",
-    entity: "WBMSME/CON/2026/018",
-    detail: "Official status transitioned Open → Cancelled. Alert dispatched to matched tenants.",
-  },
-  {
-    id: "a4",
-    timestamp: "2026-12-27 16:12:41",
-    actor: "anirban@bengalstack.example.in",
-    action: "WORKFLOW_UPDATED",
-    entity: "NIT/WBUDMA/IT/2026-27/114",
-    detail: "Customer status changed Reviewing → Preparing Bid.",
+    timestamp: "2026-12-28 16:12:41",
+    actor: BOOTSTRAPPED_ADMIN_EMAIL,
+    action: "DEADLINE_UPDATED",
+    entity: "WBHF/ABDM/HIMS/2026-27/108",
+    detail: "Corrigendum I recorded: extended deadline to 16 Jan 2027.",
   },
 ];
 
 export const ROADMAP_RELEASES = [
   {
     phase: "Release 1",
-    title: "Sellable MVP (Weeks 1–12)",
-    status: "Core Scope",
+    title: "Live Database & Admin MVP",
+    status: "Live Now",
+    color: "from-indigo-600 to-violet-600",
     items: [
-      "Company registration, tenant-isolated profiles & 10 IT service categories",
-      "Validated West Bengal e-Tender & WB portal connectors with sync health logs",
-      "Tender search, multi-facet filters, official portal links & document storage",
-      "AI PDF summary & structured requirement extraction with page evidence",
-      "Weighted matching engine with separate hard eligibility flags",
-      "WhatsApp Cloud API & email alerts with opt-in consent and quiet hours",
-      "Hybrid onboarding + recurring Razorpay subscription billing & admin panel",
+      "Firebase Firestore database & Google Admin Sign-In",
+      "Strict expertise-only filtering matched to Deinrim & WebList Pro",
+      "AI PDF summary & structured extraction with page-level evidence",
+      "Weighted 6-signal matching with separate hard eligibility gates",
+      "System Admin console for tender CRUD, settings & onboarding inbox",
     ],
   },
   {
     phase: "Release 2",
-    title: "Advanced Automation",
+    title: "Automated Portal Connectors",
     status: "Next Phase",
+    color: "from-sky-500 to-cyan-500",
     items: [
-      "Automated corrigendum, deadline extension & cancellation monitoring",
-      "Advanced eligibility evidence locker and bid document checklist",
-      "Team assignment, internal notes & full tender submission pipeline",
-      "Matching model calibration trained on human-reviewed WB tender outcomes",
-      "Customer engagement analytics and exportable CSV / PDF reports",
+      "Scheduled West Bengal e-Tender & CPPP notice sync workers",
+      "Automated corrigendum, extension & cancellation alerts",
+      "WhatsApp Cloud API webhook delivery tracking & templates",
+      "Exportable bid readiness dossiers & team owner assignments",
     ],
   },
   {
     phase: "Release 3",
-    title: "Pan-India Expansion",
-    status: "Future",
+    title: "Pan-India SaaS Expansion",
+    status: "Roadmap",
+    color: "from-emerald-500 to-teal-500",
     items: [
-      "Additional Indian state procurement sources & authorised GeM integration",
-      "Private enterprise RFP opportunities via verified partner feeds",
-      "Expansion beyond IT & Software to adjacent engineering sectors",
-      "Enterprise REST API and multi-branch organisation support",
+      "Authorised GeM API connector for software & marketing RFPs",
+      "Multi-tenant Razorpay subscription billing & automated invoicing",
+      "Private enterprise RFP feeds & API webhooks",
     ],
   },
 ];

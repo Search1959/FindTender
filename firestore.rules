@@ -1,0 +1,309 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isValidId(id) { return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function isOwner(uid) { return isVerified() && request.auth.uid == uid; }
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'apex7tech@gmail.com';
+    }
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprints (called on both create and update)
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        data.role in ['super_admin', 'admin'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.userId == uid &&
+        isValidId(data.userId) &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyProfile(data, uid) {
+      return data.keys().hasAll(['ownerId', 'companyName', 'district', 'services', 'skills', 'experienceYears', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId', 'companyName', 'contactName', 'email', 'phone', 'gstin', 'udyam',
+          'website', 'district', 'coverageDistricts', 'services', 'skills', 'certifications',
+          'experienceYears', 'turnoverBand', 'turnoverValueINR', 'preferredMinValueINR',
+          'preferredMaxValueINR', 'updatedAt'
+        ]) &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160 &&
+        (!('contactName' in data) || (data.contactName is string && data.contactName.size() <= 120)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 180)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('gstin' in data) || (data.gstin is string && data.gstin.size() <= 30)) &&
+        (!('udyam' in data) || (data.udyam is string && data.udyam.size() <= 40)) &&
+        (!('website' in data) || (data.website is string && data.website.size() <= 240)) &&
+        data.district is string && data.district.size() <= 80 &&
+        (!('coverageDistricts' in data) || (data.coverageDistricts is list && data.coverageDistricts.size() <= 20 && (data.coverageDistricts.size() == 0 || data.coverageDistricts[0] is string))) &&
+        data.services is list && data.services.size() <= 10 && (data.services.size() == 0 || data.services[0] is string) &&
+        data.skills is list && data.skills.size() <= 40 && (data.skills.size() == 0 || data.skills[0] is string) &&
+        (!('certifications' in data) || (data.certifications is list && data.certifications.size() <= 20 && (data.certifications.size() == 0 || data.certifications[0] is string))) &&
+        data.experienceYears is number && data.experienceYears >= 0 && data.experienceYears <= 80 &&
+        (!('turnoverBand' in data) || (data.turnoverBand is string && data.turnoverBand.size() <= 60)) &&
+        (!('turnoverValueINR' in data) || data.turnoverValueINR == null || (data.turnoverValueINR is number && data.turnoverValueINR >= 0)) &&
+        (!('preferredMinValueINR' in data) || (data.preferredMinValueINR is number && data.preferredMinValueINR >= 0)) &&
+        (!('preferredMaxValueINR' in data) || (data.preferredMaxValueINR is number && data.preferredMaxValueINR >= 0)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTender(data) {
+      return data.keys().hasAll(['id', 'referenceNo', 'title', 'organisation', 'category', 'district', 'officialStatus', 'submissionDeadline', 'createdBy', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'sourceId', 'sourceName', 'referenceNo', 'title', 'department', 'organisation',
+          'category', 'district', 'locationDetail', 'publishedAt', 'preBidDate', 'submissionDeadline',
+          'openingDate', 'estimatedValueINR', 'emdINR', 'tenderFeeINR', 'officialUrl',
+          'officialStatus', 'summary', 'scopeOfWork', 'requiredSkills', 'requiredCertifications',
+          'minExperienceYears', 'minTurnoverINR', 'gstRequired', 'requiredDocuments', 'riskFlags',
+          'expertiseFitReason', 'createdBy', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.referenceNo is string && data.referenceNo.size() >= 1 && data.referenceNo.size() <= 120 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 320 &&
+        data.organisation is string && data.organisation.size() <= 200 &&
+        data.category is string && data.category.size() <= 80 &&
+        data.district is string && data.district.size() <= 80 &&
+        data.officialStatus in ['Open', 'Closed', 'Cancelled', 'Awarded'] &&
+        data.submissionDeadline is string && data.submissionDeadline.size() <= 60 &&
+        (!('sourceId' in data) || (data.sourceId is string && data.sourceId.size() <= 64)) &&
+        (!('sourceName' in data) || (data.sourceName is string && data.sourceName.size() <= 140)) &&
+        (!('department' in data) || (data.department is string && data.department.size() <= 160)) &&
+        (!('locationDetail' in data) || (data.locationDetail is string && data.locationDetail.size() <= 200)) &&
+        (!('publishedAt' in data) || (data.publishedAt is string && data.publishedAt.size() <= 40)) &&
+        (!('preBidDate' in data) || data.preBidDate == null || (data.preBidDate is string && data.preBidDate.size() <= 60)) &&
+        (!('openingDate' in data) || data.openingDate == null || (data.openingDate is string && data.openingDate.size() <= 60)) &&
+        (!('estimatedValueINR' in data) || data.estimatedValueINR == null || (data.estimatedValueINR is number && data.estimatedValueINR >= 0)) &&
+        (!('emdINR' in data) || data.emdINR == null || (data.emdINR is number && data.emdINR >= 0)) &&
+        (!('tenderFeeINR' in data) || data.tenderFeeINR == null || (data.tenderFeeINR is number && data.tenderFeeINR >= 0)) &&
+        (!('officialUrl' in data) || (data.officialUrl is string && data.officialUrl.size() <= 500)) &&
+        (!('summary' in data) || (data.summary is string && data.summary.size() <= 2000)) &&
+        (!('expertiseFitReason' in data) || (data.expertiseFitReason is string && data.expertiseFitReason.size() <= 400)) &&
+        (!('scopeOfWork' in data) || (data.scopeOfWork is list && data.scopeOfWork.size() <= 20 && (data.scopeOfWork.size() == 0 || data.scopeOfWork[0] is string))) &&
+        (!('requiredSkills' in data) || (data.requiredSkills is list && data.requiredSkills.size() <= 25 && (data.requiredSkills.size() == 0 || data.requiredSkills[0] is string))) &&
+        (!('requiredCertifications' in data) || (data.requiredCertifications is list && data.requiredCertifications.size() <= 15 && (data.requiredCertifications.size() == 0 || data.requiredCertifications[0] is string))) &&
+        (!('requiredDocuments' in data) || (data.requiredDocuments is list && data.requiredDocuments.size() <= 25 && (data.requiredDocuments.size() == 0 || data.requiredDocuments[0] is string))) &&
+        (!('riskFlags' in data) || (data.riskFlags is list && data.riskFlags.size() <= 15 && (data.riskFlags.size() == 0 || data.riskFlags[0] is string))) &&
+        (!('minExperienceYears' in data) || data.minExperienceYears == null || (data.minExperienceYears is number && data.minExperienceYears >= 0)) &&
+        (!('minTurnoverINR' in data) || data.minTurnoverINR == null || (data.minTurnoverINR is number && data.minTurnoverINR >= 0)) &&
+        (!('gstRequired' in data) || data.gstRequired == null || data.gstRequired is bool) &&
+        isValidId(data.createdBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedTender(data) {
+      return data.keys().hasAll(['ownerId', 'tenderId', 'customerStatus', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'tenderId', 'customerStatus', 'owner', 'notes', 'checklistDone', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.tenderId) &&
+        data.customerStatus in ['New', 'Reviewing', 'Interested', 'Not Relevant', 'Eligibility Check', 'Preparing Bid', 'Submitted', 'Won', 'Lost', 'Cancelled', 'Archived'] &&
+        (!('owner' in data) || (data.owner is string && data.owner.size() <= 120)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 3000)) &&
+        (!('checklistDone' in data) || (data.checklistDone is list && data.checklistDone.size() <= 30 && (data.checklistDone.size() == 0 || data.checklistDone[0] is string))) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationPrefs(data, uid) {
+      return data.keys().hasAll(['ownerId', 'whatsappOptIn', 'emailEnabled', 'digestFrequency', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'whatsappOptIn', 'whatsappNumber', 'emailEnabled', 'digestFrequency', 'quietHoursStart', 'quietHoursEnd', 'triggers', 'updatedAt']) &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        data.whatsappOptIn is bool &&
+        (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 40)) &&
+        data.emailEnabled is bool &&
+        data.digestFrequency in ['Immediate', 'Daily Digest', 'Twice Daily'] &&
+        (!('quietHoursStart' in data) || (data.quietHoursStart is string && data.quietHoursStart.size() <= 10)) &&
+        (!('quietHoursEnd' in data) || (data.quietHoursEnd is string && data.quietHoursEnd.size() <= 10)) &&
+        (!('triggers' in data) || data.triggers is map) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSystemSettings(data) {
+      return data.keys().hasAll(['siteName', 'minAlertScore', 'expertiseOnlyStrict', 'weights', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['siteName', 'tagline', 'companyOwner', 'contactEmail', 'whatsappSender', 'minAlertScore', 'expertiseOnlyStrict', 'weights', 'updatedBy', 'updatedAt']) &&
+        data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 80 &&
+        (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 160)) &&
+        (!('companyOwner' in data) || (data.companyOwner is string && data.companyOwner.size() <= 120)) &&
+        (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 180)) &&
+        (!('whatsappSender' in data) || (data.whatsappSender is string && data.whatsappSender.size() <= 80)) &&
+        data.minAlertScore is number && data.minAlertScore >= 0 && data.minAlertScore <= 100 &&
+        data.expertiseOnlyStrict is bool &&
+        data.weights is map &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['companyName', 'contactName', 'email', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['companyName', 'contactName', 'email', 'phone', 'district', 'selectedPlan', 'services', 'message', 'status', 'createdAt']) &&
+        data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160 &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('district' in data) || (data.district is string && data.district.size() <= 80)) &&
+        (!('selectedPlan' in data) || (data.selectedPlan is string && data.selectedPlan.size() <= 40)) &&
+        (!('services' in data) || (data.services is list && data.services.size() <= 10 && (data.services.size() == 0 || data.services[0] is string))) &&
+        (!('message' in data) || (data.message is string && data.message.size() <= 1500)) &&
+        data.status in ['new', 'contacted', 'onboarded', 'archived'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'action', 'entity', 'detail', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'actorEmail', 'action', 'entity', 'detail', 'createdAt']) &&
+        data.actorUid == request.auth.uid &&
+        (!('actorEmail' in data) || (data.actorEmail is string && data.actorEmail.size() <= 180)) &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.entity is string && data.entity.size() <= 160 &&
+        data.detail is string && data.detail.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    // 1. Admin Registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role']) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(userId) && isBootstrappedAdmin();
+    }
+
+    // 2. User Profiles (PII restricted to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming(), userId) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidUserProfile(incoming(), userId) && (isOwner(userId) || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 3. Company Profiles
+    match /companyProfiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidCompanyProfile(incoming(), userId) && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidCompanyProfile(incoming(), userId) && (isOwner(userId) || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'contactName', 'email', 'phone', 'gstin', 'udyam',
+          'website', 'district', 'coverageDistricts', 'services', 'skills', 'certifications',
+          'experienceYears', 'turnoverBand', 'turnoverValueINR', 'preferredMinValueINR',
+          'preferredMaxValueINR', 'updatedAt'
+        ]) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 4. Expertise Tenders Catalog (public read for discovery, admin-only writes)
+    match /tenders/{tenderId} {
+      allow get: if isValidId(tenderId);
+      allow list: if true;
+      allow create: if isValidId(tenderId) && isAdmin() && isValidTender(incoming()) && incoming().createdBy == request.auth.uid && incoming().updatedAt == request.time;
+      allow update: if isValidId(tenderId) && isAdmin() && isValidTender(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sourceId', 'sourceName', 'referenceNo', 'title', 'department', 'organisation',
+          'category', 'district', 'locationDetail', 'publishedAt', 'preBidDate', 'submissionDeadline',
+          'openingDate', 'estimatedValueINR', 'emdINR', 'tenderFeeINR', 'officialUrl',
+          'officialStatus', 'summary', 'scopeOfWork', 'requiredSkills', 'requiredCertifications',
+          'minExperienceYears', 'minTurnoverINR', 'gstRequired', 'requiredDocuments', 'riskFlags',
+          'expertiseFitReason', 'updatedAt'
+        ]) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(tenderId) && isAdmin();
+    }
+
+    // 5. Saved Tender Pipeline (owner-scoped)
+    match /savedTenders/{savedId} {
+      allow get: if isValidId(savedId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(savedId) && isVerified() && isValidSavedTender(incoming()) && incoming().ownerId == request.auth.uid && incoming().updatedAt == request.time;
+      allow update: if isValidId(savedId) && isVerified() && isValidSavedTender(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['customerStatus', 'owner', 'notes', 'checklistDone', 'updatedAt']) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().tenderId == existing().tenderId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(savedId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 6. Notification Preferences
+    match /notificationPrefs/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidNotificationPrefs(incoming(), userId) && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidNotificationPrefs(incoming(), userId) && (isOwner(userId) || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['whatsappOptIn', 'whatsappNumber', 'emailEnabled', 'digestFrequency', 'quietHoursStart', 'quietHoursEnd', 'triggers', 'updatedAt']) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 7. System Settings (public read for branding & weights, admin-only write)
+    match /systemSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isValidId(settingId) && isAdmin() && isValidSystemSettings(incoming()) && incoming().updatedBy == request.auth.uid && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isAdmin() && isValidSystemSettings(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['siteName', 'tagline', 'companyOwner', 'contactEmail', 'whatsappSender', 'minAlertScore', 'expertiseOnlyStrict', 'weights', 'updatedBy', 'updatedAt']) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 8. Onboarding Inquiries (public create with status 'new', admin-only read/manage)
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId) && isValidInquiry(incoming()) && incoming().status == 'new' && incoming().createdAt == request.time;
+      allow update: if isValidId(inquiryId) && isAdmin() && isValidInquiry(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // 9. Audit Logs (admin-only append & read, immutable)
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

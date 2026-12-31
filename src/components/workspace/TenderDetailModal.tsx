@@ -162,8 +162,8 @@ export function TenderDetailModal({
               onClick={() => onToggleSave(tender.id)}
               className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isSaved
-                  ? "bg-[#0F223D] text-white border-[#0F223D]"
-                  : "bg-white text-[#0F223D] border-[#CBD5E1] hover:bg-[#F8FAFC]"
+                  ? "brand-gradient text-white border-transparent shadow-sm"
+                  : "bg-white text-[#1E1B4B] border-[#CBD5E1] hover:bg-[#EEF2FF]"
               }`}
             >
               {isSaved ? (
@@ -233,8 +233,8 @@ export function TenderDetailModal({
               onClick={() => setTab(t.id)}
               className={`px-3 py-3 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 tab === t.id
-                  ? "border-[#2563EB] text-[#0F223D]"
-                  : "border-transparent text-[#64748B] hover:text-[#0F223D]"
+                  ? "border-[#4F46E5] text-[#1E1B4B]"
+                  : "border-transparent text-[#64748B] hover:text-[#1E1B4B]"
               }`}
             >
               {t.label}
@@ -334,7 +334,7 @@ export function TenderDetailModal({
                   href={tender.officialUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#2563EB] rounded-lg hover:bg-[#1D4ED8] whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white brand-gradient rounded-lg hover:opacity-95 shadow-sm whitespace-nowrap shrink-0"
                 >
                   Open Official Portal Notice
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -451,33 +451,39 @@ export function TenderDetailModal({
                 Official Tender Attachments
               </h3>
               <div className="divide-y divide-[#E2E8F0] border border-[#E2E8F0] rounded-lg">
-                {tender.documents.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC]"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <FileText className="w-4 h-4 text-[#2563EB] shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-[#0F223D] truncate">
-                          {doc.name}
-                        </p>
-                        <p className="text-xs text-[#64748B] tabular-nums">
-                          {doc.type} · {doc.pages} pages · {doc.sizeKb} KB
-                          {doc.ocrUsed ? " · OCR applied" : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <a
-                      href={tender.officialUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs font-semibold text-[#2563EB] hover:underline whitespace-nowrap shrink-0"
+                {tender.documents.length === 0 ? (
+                  <p className="px-4 py-6 text-sm text-[#64748B] text-center">
+                    No document attachments recorded yet. Refer to the official portal notice link in the Overview tab.
+                  </p>
+                ) : (
+                  tender.documents.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F5F7FF]"
                     >
-                      Source Portal
-                    </a>
-                  </div>
-                ))}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <FileText className="w-4 h-4 text-[#4F46E5] shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[#1E1B4B] truncate">
+                            {doc.name}
+                          </p>
+                          <p className="text-xs text-[#64748B] tabular-nums">
+                            {doc.type} · {doc.pages} pages · {doc.sizeKb} KB
+                            {doc.ocrUsed ? " · OCR applied" : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <a
+                        href={tender.officialUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs font-semibold text-[#4F46E5] hover:underline whitespace-nowrap shrink-0"
+                      >
+                        Source Portal
+                      </a>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -488,36 +494,42 @@ export function TenderDetailModal({
                 Corrigenda & Event History (Non-destructive)
               </h3>
               <div className="space-y-3">
-                {tender.events.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="p-4 border border-[#E2E8F0] rounded-lg bg-[#F8FAFC]"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span
-                        className={`font-semibold ${
-                          ev.type === "Cancelled"
-                            ? "text-red-700"
-                            : ev.type === "Deadline Extended"
-                              ? "text-amber-700"
-                              : "text-[#0F223D]"
-                        }`}
-                      >
-                        {ev.type}
-                      </span>
-                      <span className="font-mono text-[#64748B] tabular-nums">
-                        {ev.date}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-sm text-[#334155]">{ev.summary}</p>
-                    {ev.previousDeadline && ev.newDeadline && (
-                      <p className="mt-2 text-xs text-[#475569] font-mono tabular-nums">
-                        Prior deadline: {formatDeadlineShort(ev.previousDeadline)} → New:{" "}
-                        {formatDeadlineShort(ev.newDeadline)}
-                      </p>
-                    )}
+                {tender.events.length === 0 ? (
+                  <div className="p-6 border border-[#E2E8F0] rounded-lg bg-[#F5F7FF] text-center text-sm text-[#64748B]">
+                    No corrigenda or status changes logged for this tender yet.
                   </div>
-                ))}
+                ) : (
+                  tender.events.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="p-4 border border-[#E2E8F0] rounded-lg bg-[#F8FAFC]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span
+                          className={`font-semibold ${
+                            ev.type === "Cancelled"
+                              ? "text-red-700"
+                              : ev.type === "Deadline Extended"
+                                ? "text-amber-700"
+                                : "text-[#1E1B4B]"
+                          }`}
+                        >
+                          {ev.type}
+                        </span>
+                        <span className="font-mono text-[#64748B] tabular-nums">
+                          {ev.date}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-sm text-[#334155]">{ev.summary}</p>
+                      {ev.previousDeadline && ev.newDeadline && (
+                        <p className="mt-2 text-xs text-[#475569] font-mono tabular-nums">
+                          Prior deadline: {formatDeadlineShort(ev.previousDeadline)} → New:{" "}
+                          {formatDeadlineShort(ev.newDeadline)}
+                        </p>
+                      )}
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -534,24 +546,30 @@ export function TenderDetailModal({
                 </p>
               </div>
               <div className="space-y-3">
-                {tender.evidence.map((item) => (
-                  <div
-                    key={`${item.field}-${item.page_reference}`}
-                    className="p-4 bg-white border border-[#E2E8F0] rounded-lg"
-                  >
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#0F223D]">
-                        {item.field}
-                      </span>
-                      <span className="text-xs font-mono text-[#2563EB]">
-                        {item.page_reference}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-sm text-[#334155] italic">
-                      &ldquo;{item.excerpt}&rdquo;
-                    </p>
+                {tender.evidence.length === 0 ? (
+                  <div className="p-6 border border-[#E2E8F0] rounded-lg bg-[#F5F7FF] text-center text-sm text-[#64748B]">
+                    No page-level AI evidence excerpts attached yet. Run the AI PDF Analyzer on the official tender PDF to extract citations.
                   </div>
-                ))}
+                ) : (
+                  tender.evidence.map((item) => (
+                    <div
+                      key={`${item.field}-${item.page_reference}`}
+                      className="p-4 bg-white border border-[#E2E8F0] rounded-lg"
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#1E1B4B]">
+                          {item.field}
+                        </span>
+                        <span className="text-xs font-mono text-[#4F46E5]">
+                          {item.page_reference}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm text-[#334155] italic">
+                        &ldquo;{item.excerpt}&rdquo;
+                      </p>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}

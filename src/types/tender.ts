@@ -1,14 +1,10 @@
 export type ITTenderCategory =
-  | "Software development"
-  | "Website services"
+  | "Software & ERP"
+  | "Healthcare Systems"
+  | "Websites & Portals"
   | "Mobile applications"
-  | "IT support / AMC"
-  | "Networking"
-  | "Cloud services"
-  | "Cybersecurity"
-  | "Digitisation"
-  | "IT hardware"
-  | "IT consultancy";
+  | "Digital Marketing & SEO"
+  | "AI & Data Analytics";
 
 export type OfficialTenderStatus = "Open" | "Closed" | "Cancelled" | "Awarded";
 
@@ -76,6 +72,7 @@ export interface TenderRecord {
   officialUrl: string;
   officialStatus: OfficialTenderStatus;
   summary: string;
+  expertiseFitReason: string;
   scopeOfWork: string[];
   requiredSkills: string[];
   requiredCertifications: string[];
@@ -88,6 +85,7 @@ export interface TenderRecord {
   events: TenderEvent[];
   evidence: SourcePageEvidence[];
   lastVerifiedAt: string;
+  createdBy?: string;
 }
 
 export interface CompanyProfile {
@@ -117,6 +115,19 @@ export interface ScoringWeights {
   location: number;
   tenderValue: number;
   experience: number;
+}
+
+export interface SystemSettings {
+  siteName: string;
+  tagline: string;
+  companyOwner: string;
+  contactEmail: string;
+  whatsappSender: string;
+  minAlertScore: number;
+  expertiseOnlyStrict: boolean;
+  weights: ScoringWeights;
+  updatedBy?: string;
+  updatedAt?: string;
 }
 
 export interface EligibilityCheckItem {
@@ -225,6 +236,28 @@ export interface AuditLogItem {
   action: string;
   entity: string;
   detail: string;
+}
+
+export interface InquiryRecord {
+  id: string;
+  companyName: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  district: string;
+  selectedPlan: string;
+  services: string[];
+  message: string;
+  status: "new" | "contacted" | "onboarded" | "archived";
+  createdAt: string;
+}
+
+export interface AdminUserRecord {
+  uid: string;
+  email: string;
+  displayName?: string;
+  role: "super_admin" | "admin";
+  createdAt: string;
 }
 
 export interface AIAnalysisResult {

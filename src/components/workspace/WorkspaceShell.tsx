@@ -7,34 +7,46 @@ import {
   CreditCard,
   FileSearch,
   LayoutDashboard,
+  Lock,
+  LogIn,
   Menu,
   Search,
-  Settings,
   X,
 } from "lucide-react";
 import {
   DEFAULT_COMPANY_PROFILE,
-  DEFAULT_WEIGHTS,
-  INITIAL_AUDIT_LOGS,
+  DEFAULT_SYSTEM_SETTINGS,
   INITIAL_NOTIFICATION_LOGS,
   INITIAL_NOTIFICATION_PREFS,
   INITIAL_SOURCES,
   INITIAL_TENDERS,
 } from "../../data/blueprintData";
+import { useAuth } from "../../contexts/AuthContext";
+import {
+  fetchSystemSettingsFromDb,
+  fetchTendersFromDb,
+  loadCompanyProfileFromDb,
+  loadNotificationPrefsFromDb,
+  loadSavedTendersFromDb,
+  removeSavedTenderFromDb,
+  saveCompanyProfileToDb,
+  saveNotificationPrefsToDb,
+  upsertSavedTenderToDb,
+} from "../../lib/firebase";
 import { computeMatch } from "../../lib/matchingEngine";
 import type {
-  AuditLogItem,
   CompanyProfile,
   MatchResult,
   NotificationPrefs,
   SavedTenderMeta,
   ScoringWeights,
-  TenderSource,
+  SystemSettings,
+  TenderRecord,
 } from "../../types/tender";
+import { AdminConsoleView } from "./AdminConsoleView";
 import { AIAnalyzerView } from "./AIAnalyzerView";
 import { TenderDetailModal } from "./TenderDetailModal";
 import {
-  AdminView,
   BillingView,
   CompanyProfileView,
   DashboardView,
@@ -43,52 +55,15 @@ import {
   TendersView,
 } from "./WorkspaceViews";
 
-const STORAGE_KEYS = {
-  profile: "tf_company_profile_v1",
-  saved: "tf_saved_tenders_v1",
-  weights: "tf_scoring_weights_v1",
-  prefs: "tf_notif_prefs_v1",
-  plan: "tf_active_plan_v1",
-};
-
-const INITIAL_SAVED: Record<string, SavedTenderMeta> = {
-  "tnd-wb-001": {
-    tenderId: "tnd-wb-001",
-    customerStatus: "Preparing Bid",
-    owner: "Anirban Chatterjee",
-    notes: "Pre-bid clarifications submitted for GRIPS API sandbox access.",
-    checklistDone: ["Valid GST Registration & last 4 quarterly GSTR-3B returns"],
-    updatedAt: "2026-12-27T16:12:00Z",
-  },
-  "tnd-wb-002": {
-    tenderId: "tnd-wb-002",
-    customerStatus: "Eligibility Check",
-    owner: "Anirban Chatterjee",
-    notes: "Confirming UDIN turnover certificate from CA before 03 Jan deadline.",
-    checklistDone: [],
-    updatedAt: "2026-12-30T11:20:00Z",
-  },
-};
-
-function loadJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { id: "tenders", label: "Tender Discovery", icon: Search },
+  { id: "tenders", label: "Expertise Tenders", icon: Search },
   { id: "analyzer", label: "AI PDF Analyzer", icon: FileSearch },
   { id: "saved", label: "Saved Pipeline", icon: BookmarkCheck },
   { id: "profile", label: "Company Profile", icon: Building2 },
   { id: "notifications", label: "WhatsApp Alerts", icon: Bell },
   { id: "billing", label: "Billing & Plans", icon: CreditCard },
-  { id: "admin", label: "Admin & Sources", icon: Settings },
+  { id: "admin", label: "System Admin", icon: Lock },
 ];
 
 export function WorkspaceShell({
@@ -98,161 +73,161 @@ export function WorkspaceShell({
   initialSection?: string;
   onBackToSite: () => void;
 }) {
+  const { user, authReady, isAdmin, signIn } = useAuth();
   const [section, setSection] = useState(initialSection);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedTenderId, setSelectedTenderId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const [companyProfile, setCompanyProfile] = useState<CompanyProfile>(() =>
-    loadJson(STORAGE_KEYS.profile, DEFAULT_COMPANY_PROFILE)
-  );
-  const [savedMap, setSavedMap] = useState<Record<string, SavedTenderMeta>>(() =>
-    loadJson(STORAGE_KEYS.saved, INITIAL_SAVED)
-  );
-  const [weights, setWeights] = useState<ScoringWeights>(() =>
-    loadJson(STORAGE_KEYS.weights, DEFAULT_WEIGHTS)
-  );
-  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>(() =>
-    loadJson(STORAGE_KEYS.prefs, INITIAL_NOTIFICATION_PREFS)
-  );
-  const [activePlanId, setActivePlanId] = useState<"starter" | "professional" | "business">(
-    () => loadJson(STORAGE_KEYS.plan, "professional")
-  );
-  const [sources, setSources] = useState<TenderSource[]>(INITIAL_SOURCES);
-  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(INITIAL_AUDIT_LOGS);
+  const [tenders, setTenders] = useState<TenderRecord[]>(INITIAL_TENDERS);
+  const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
+  const [weights, setWeights] = useState<ScoringWeights>(DEFAULT_SYSTEM_SETTINGS.weights);
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfile>(DEFAULT_COMPANY_PROFILE);
+  const [savedMap, setSavedMap] = useState<Record<string, SavedTenderMeta>>({});
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>(INITIAL_NOTIFICATION_PREFS);
+  const [activePlanId, setActivePlanId] = useState<"starter" | "professional" | "business">("professional");
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(companyProfile));
-  }, [companyProfile]);
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(savedMap));
-  }, [savedMap]);
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.weights, JSON.stringify(weights));
-  }, [weights]);
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.prefs, JSON.stringify(notifPrefs));
-  }, [notifPrefs]);
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.plan, JSON.stringify(activePlanId));
-  }, [activePlanId]);
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2600);
+  };
 
-  // Dynamically compute match scores for all tenders whenever profile or weights change
+  const refreshTendersAndSettings = async () => {
+    try {
+      const [dbTenders, dbSettings] = await Promise.all([
+        fetchTendersFromDb(),
+        fetchSystemSettingsFromDb(),
+      ]);
+      if (dbTenders && dbTenders.length > 0) {
+        setTenders(dbTenders);
+      } else {
+        setTenders(INITIAL_TENDERS);
+      }
+      if (dbSettings) {
+        setSystemSettings(dbSettings);
+        setWeights(dbSettings.weights);
+      }
+    } catch {
+      // Retain curated fallback if database is not yet seeded
+    }
+  };
+
+  // Public catalog + settings hydration on mount
+  useEffect(() => {
+    void refreshTendersAndSettings();
+  }, []);
+
+  // User-scoped Firestore hydration once authenticated
+  useEffect(() => {
+    if (!authReady || !user) return;
+    const loadUserData = async () => {
+      try {
+        const [profile, saved, prefs] = await Promise.all([
+          loadCompanyProfileFromDb(user.uid),
+          loadSavedTendersFromDb(user.uid),
+          loadNotificationPrefsFromDb(user.uid),
+        ]);
+        if (profile) setCompanyProfile(profile);
+        setSavedMap(saved);
+        if (prefs) setNotifPrefs(prefs);
+      } catch {
+        // Keep current session data cleanly
+      }
+    };
+    void loadUserData();
+  }, [authReady, user]);
+
   const matchesMap = useMemo(() => {
     const map: Record<string, MatchResult> = {};
-    for (const tender of INITIAL_TENDERS) {
+    for (const tender of tenders) {
       map[tender.id] = computeMatch(tender, companyProfile, weights);
     }
     return map;
-  }, [companyProfile, weights]);
+  }, [tenders, companyProfile, weights]);
 
   const handleToggleSave = (tenderId: string) => {
-    setSavedMap((prev) => {
-      if (prev[tenderId]) {
-        const copy = { ...prev };
-        delete copy[tenderId];
-        return copy;
+    const existing = savedMap[tenderId];
+    if (existing) {
+      const copy = { ...savedMap };
+      delete copy[tenderId];
+      setSavedMap(copy);
+      if (user && user.emailVerified) {
+        void removeSavedTenderFromDb(user.uid, tenderId);
       }
-      return {
-        ...prev,
-        [tenderId]: {
-          tenderId,
-          customerStatus: "Reviewing",
-          owner: companyProfile.contactName,
-          notes: "",
-          checklistDone: [],
-          updatedAt: new Date().toISOString(),
-        },
+    } else {
+      const meta: SavedTenderMeta = {
+        tenderId,
+        customerStatus: "Reviewing",
+        owner: user?.displayName || companyProfile.contactName,
+        notes: "",
+        checklistDone: [],
+        updatedAt: new Date().toISOString(),
       };
-    });
+      setSavedMap((prev) => ({ ...prev, [tenderId]: meta }));
+      if (user && user.emailVerified) {
+        void upsertSavedTenderToDb(user.uid, meta);
+      }
+    }
   };
 
   const handleUpdateSaved = (tenderId: string, patch: Partial<SavedTenderMeta>) => {
-    setSavedMap((prev) => {
-      const existing = prev[tenderId];
-      if (!existing) return prev;
-      return {
-        ...prev,
-        [tenderId]: { ...existing, ...patch, updatedAt: new Date().toISOString() },
-      };
-    });
+    const existing = savedMap[tenderId];
+    if (!existing) return;
+    const next: SavedTenderMeta = {
+      ...existing,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    setSavedMap((prev) => ({ ...prev, [tenderId]: next }));
+    if (user && user.emailVerified) {
+      void upsertSavedTenderToDb(user.uid, next);
+    }
   };
 
-  const handleToggleSource = (id: string) => {
-    setSources((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, active: !s.active } : s))
-    );
-    setAuditLogs((prev) => [
-      {
-        id: `a-${Date.now()}`,
-        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
-        actor: "admin",
-        action: "SOURCE_TOGGLED",
-        entity: id,
-        detail: `Connector active status updated for ${id}.`,
-      },
-      ...prev,
-    ]);
+  const handleSaveProfileDb = async () => {
+    if (!user) return;
+    await saveCompanyProfileToDb(user.uid, companyProfile);
+    showToast("Company profile saved to Firestore.");
   };
 
-  const handleRunSync = (id: string) => {
-    const src = sources.find((s) => s.id === id);
-    if (!src) return;
-    setSources((prev) =>
-      prev.map((s) =>
-        s.id === id
-          ? {
-              ...s,
-              lastSyncedAt: new Date().toISOString(),
-              updatedCount: s.updatedCount + 1,
-            }
-          : s
-      )
-    );
-    setAuditLogs((prev) => [
-      {
-        id: `a-${Date.now()}`,
-        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
-        actor: "admin_manual_sync",
-        action: "SYNC_TRIGGERED",
-        entity: src.url.replace("https://", ""),
-        detail: `Manual pilot sync completed for ${src.name}.`,
-      },
-      ...prev,
-    ]);
+  const handleSavePrefsDb = async () => {
+    if (!user) return;
+    await saveNotificationPrefsToDb(user.uid, notifPrefs);
+    showToast("Notification preferences saved to Firestore.");
   };
 
   const currentNav = NAV_ITEMS.find((n) => n.id === section) ?? NAV_ITEMS[0];
   const selectedTender = selectedTenderId
-    ? INITIAL_TENDERS.find((t) => t.id === selectedTenderId) ?? null
+    ? tenders.find((t) => t.id === selectedTenderId) ?? null
     : null;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex">
-      {/* Mobile Sidebar Backdrop */}
+    <div className="min-h-screen bg-[#F5F7FF] flex">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#0A172B]/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-[#0F172A]/50 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* Left Navigation Sidebar */}
+      {/* Vibrant Dark Indigo Gradient Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-50 lg:z-auto h-screen w-[252px] bg-[#0F223D] text-white flex flex-col transition-transform lg:translate-x-0 ${
+        className={`fixed lg:sticky top-0 left-0 z-50 lg:z-auto h-screen w-[258px] dark-mesh text-white flex flex-col transition-transform lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="h-16 px-5 flex items-center justify-between border-b border-white/10">
           <button
             onClick={onBackToSite}
-            className="text-base font-bold tracking-tight text-white cursor-pointer"
+            className="flex items-center gap-2.5 text-base font-extrabold tracking-tight text-white cursor-pointer"
             style={{ fontFamily: "var(--font-display)" }}
           >
-            Tender Finder
+            <img src="/favicon.svg" alt="" className="w-7 h-7 rounded-lg" />
+            {systemSettings.siteName}
           </button>
           <button
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-1.5 text-white/70 hover:text-white"
+            className="lg:hidden p-1.5 text-white/75 hover:text-white"
             aria-label="Close sidebar"
           >
             <X className="w-5 h-5" />
@@ -270,16 +245,19 @@ export function WorkspaceShell({
                   setSection(item.id);
                   setSidebarOpen(false);
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
+                className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl transition-all cursor-pointer ${
                   active
-                    ? "bg-[#2563EB] text-white"
-                    : "text-white/75 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#1E1B4B] shadow-md font-semibold"
+                    : "text-white/80 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${active ? "text-[#4F46E5]" : ""}`}
+                  strokeWidth={1.9}
+                />
                 <span className="truncate">{item.label}</span>
                 {item.id === "saved" && Object.keys(savedMap).length > 0 && (
-                  <span className="ml-auto text-xs font-mono opacity-80 tabular-nums">
+                  <span className={`ml-auto text-xs font-mono tabular-nums ${active ? "text-[#4F46E5]" : "text-sky-300"}`}>
                     {Object.keys(savedMap).length}
                   </span>
                 )}
@@ -289,15 +267,27 @@ export function WorkspaceShell({
         </nav>
 
         <div className="p-4 border-t border-white/10 space-y-3">
-          <div className="text-xs text-white/60">
-            <p className="font-medium text-white truncate">
-              {companyProfile.companyName}
-            </p>
-            <p className="truncate mt-0.5">{companyProfile.district}, WB</p>
-          </div>
+          {user ? (
+            <div className="bg-white/10 rounded-xl p-3 text-xs">
+              <p className="font-semibold text-white truncate">
+                {user.displayName || user.email}
+              </p>
+              <p className="text-sky-200 mt-0.5">
+                {isAdmin ? "System Admin · Live DB" : "Signed in · Synced"}
+              </p>
+            </div>
+          ) : (
+            <button
+              onClick={() => void signIn()}
+              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-semibold text-[#1E1B4B] bg-white rounded-xl hover:bg-indigo-50 cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5 text-[#4F46E5]" />
+              Sign in with Google
+            </button>
+          )}
           <button
             onClick={onBackToSite}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-white/80 hover:text-white border border-white/15 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-white/80 hover:text-white border border-white/15 rounded-xl hover:bg-white/5 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to Website
@@ -305,38 +295,42 @@ export function WorkspaceShell({
         </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#E2E8F0] px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-indigo-100 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 -ml-2 text-[#0F223D] hover:bg-[#F1F5F9] rounded-lg"
+              className="lg:hidden p-2 -ml-2 text-[#1E1B4B] hover:bg-indigo-50 rounded-lg"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="text-sm text-[#64748B] truncate">
-              <span>Workspace</span>
-              <span className="mx-2 text-[#CBD5E1]">/</span>
-              <span className="font-semibold text-[#0F223D]">{currentNav.label}</span>
+              <span>{systemSettings.companyOwner}</span>
+              <span className="mx-2 text-indigo-200">/</span>
+              <span className="font-bold text-[#1E1B4B]">{currentNav.label}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              onClick={() => setSection("analyzer")}
-              className="hidden sm:inline-flex px-3.5 py-2 text-xs font-semibold text-white bg-[#0F223D] rounded-lg hover:bg-[#173054] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              AI PDF Analyzer
-            </button>
-          </div>
+          <button
+            onClick={() => setSection(section === "admin" ? "analyzer" : "admin")}
+            className="px-3.5 py-2 text-xs font-semibold text-white brand-gradient rounded-xl shadow-xs hover:opacity-95 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {section === "admin" ? "AI PDF Analyzer" : isAdmin ? "Admin Settings" : "Admin Login"}
+          </button>
         </header>
+
+        {toast && (
+          <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 bg-[#1E1B4B] text-white text-xs font-semibold rounded-xl shadow-lg">
+            {toast}
+          </div>
+        )}
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1320px] w-full mx-auto">
           {section === "dashboard" && (
             <DashboardView
-              tenders={INITIAL_TENDERS}
+              tenders={tenders}
               matchesMap={matchesMap}
               savedMap={savedMap}
               companyProfile={companyProfile}
@@ -347,10 +341,10 @@ export function WorkspaceShell({
           )}
           {section === "tenders" && (
             <TendersView
-              tenders={INITIAL_TENDERS}
+              tenders={tenders}
               matchesMap={matchesMap}
               savedMap={savedMap}
-              sources={sources}
+              sources={INITIAL_SOURCES}
               onSelectTender={setSelectedTenderId}
               onToggleSave={handleToggleSave}
             />
@@ -360,7 +354,7 @@ export function WorkspaceShell({
           )}
           {section === "saved" && (
             <SavedPipelineView
-              tenders={INITIAL_TENDERS}
+              tenders={tenders}
               savedMap={savedMap}
               matchesMap={matchesMap}
               onSelectTender={setSelectedTenderId}
@@ -373,6 +367,8 @@ export function WorkspaceShell({
             <CompanyProfileView
               profile={companyProfile}
               onChange={setCompanyProfile}
+              onSaveDb={() => void handleSaveProfileDb()}
+              canSaveDb={Boolean(user)}
             />
           )}
           {section === "notifications" && (
@@ -380,8 +376,10 @@ export function WorkspaceShell({
               prefs={notifPrefs}
               onChange={setNotifPrefs}
               logs={INITIAL_NOTIFICATION_LOGS}
-              sampleTender={INITIAL_TENDERS[0]}
-              sampleScore={matchesMap[INITIAL_TENDERS[0].id]?.totalScore ?? 0}
+              sampleTender={tenders[0] || INITIAL_TENDERS[0]}
+              sampleScore={matchesMap[(tenders[0] || INITIAL_TENDERS[0]).id]?.totalScore ?? 0}
+              onSaveDb={() => void handleSavePrefsDb()}
+              canSaveDb={Boolean(user)}
             />
           )}
           {section === "billing" && (
@@ -391,19 +389,17 @@ export function WorkspaceShell({
             />
           )}
           {section === "admin" && (
-            <AdminView
-              sources={sources}
-              onToggleSource={handleToggleSource}
-              onRunSync={handleRunSync}
-              weights={weights}
-              onUpdateWeights={setWeights}
-              auditLogs={auditLogs}
+            <AdminConsoleView
+              tenders={tenders}
+              systemSettings={systemSettings}
+              onSystemSettingsChange={setSystemSettings}
+              onRefreshTenders={refreshTendersAndSettings}
+              onResetLocalWeights={setWeights}
             />
           )}
         </main>
       </div>
 
-      {/* Tender Detail Slide-over Modal */}
       {selectedTender && (
         <TenderDetailModal
           tender={selectedTender}

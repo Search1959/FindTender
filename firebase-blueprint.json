@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted system administrator grant keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 180 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Signed-in user identity and preferences (PII restricted to owner or admin).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 180 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "CompanyProfile": {
+      "title": "CompanyProfile",
+      "description": "Per-tenant company capabilities and matching profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "gstin": { "type": "string", "maxLength": 30 },
+        "udyam": { "type": "string", "maxLength": 40 },
+        "website": { "type": "string", "maxLength": 240 },
+        "district": { "type": "string", "maxLength": 80 },
+        "coverageDistricts": { "type": "array", "description": "Max 20 coverage districts" },
+        "services": { "type": "array", "description": "Max 10 Deinrim expertise categories" },
+        "skills": { "type": "array", "description": "Max 40 technical skills" },
+        "certifications": { "type": "array", "description": "Max 20 certifications" },
+        "experienceYears": { "type": "number" },
+        "turnoverBand": { "type": "string", "maxLength": 60 },
+        "turnoverValueINR": { "type": "number" },
+        "preferredMinValueINR": { "type": "number" },
+        "preferredMaxValueINR": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyName", "district", "services", "skills", "experienceYears", "updatedAt"]
+    },
+    "Tender": {
+      "title": "Tender",
+      "description": "Curated tender opportunity strictly aligned to Deinrim Solutionss expertise.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceId": { "type": "string", "maxLength": 64 },
+        "sourceName": { "type": "string", "maxLength": 140 },
+        "referenceNo": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 320 },
+        "department": { "type": "string", "maxLength": 160 },
+        "organisation": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 80 },
+        "district": { "type": "string", "maxLength": 80 },
+        "locationDetail": { "type": "string", "maxLength": 200 },
+        "publishedAt": { "type": "string", "maxLength": 40 },
+        "submissionDeadline": { "type": "string", "maxLength": 60 },
+        "estimatedValueINR": { "type": "number" },
+        "emdINR": { "type": "number" },
+        "tenderFeeINR": { "type": "number" },
+        "officialUrl": { "type": "string", "maxLength": 500 },
+        "officialStatus": { "type": "string", "enum": ["Open", "Closed", "Cancelled", "Awarded"] },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "scopeOfWork": { "type": "array" },
+        "requiredSkills": { "type": "array" },
+        "requiredCertifications": { "type": "array" },
+        "requiredDocuments": { "type": "array" },
+        "riskFlags": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "referenceNo", "title", "organisation", "category", "district", "officialStatus", "submissionDeadline", "createdBy", "updatedAt"]
+    },
+    "SavedTender": {
+      "title": "SavedTender",
+      "description": "User-owned bid workflow status, owner note, and checklist progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerStatus": {
+          "type": "string",
+          "enum": ["New", "Reviewing", "Interested", "Not Relevant", "Eligibility Check", "Preparing Bid", "Submitted", "Won", "Lost", "Cancelled", "Archived"]
+        },
+        "owner": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 3000 },
+        "checklistDone": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "tenderId", "customerStatus", "updatedAt"]
+    },
+    "NotificationPrefs": {
+      "title": "NotificationPrefs",
+      "description": "Per-user WhatsApp and email alert consent & preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "whatsappOptIn": { "type": "boolean" },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
+        "emailEnabled": { "type": "boolean" },
+        "digestFrequency": { "type": "string", "enum": ["Immediate", "Daily Digest", "Twice Daily"] },
+        "quietHoursStart": { "type": "string", "maxLength": 10 },
+        "quietHoursEnd": { "type": "string", "maxLength": 10 },
+        "triggers": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "whatsappOptIn", "emailEnabled", "digestFrequency", "updatedAt"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Admin-managed global configuration, branding, alert thresholds, and scoring weights.",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "companyOwner": { "type": "string", "maxLength": 120 },
+        "contactEmail": { "type": "string", "maxLength": 180 },
+        "whatsappSender": { "type": "string", "maxLength": 80 },
+        "minAlertScore": { "type": "number" },
+        "expertiseOnlyStrict": { "type": "boolean" },
+        "weights": { "type": "object" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteName", "minAlertScore", "expertiseOnlyStrict", "weights", "updatedBy", "updatedAt"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Public onboarding inquiry submitted from landing page; admin-only read.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "district": { "type": "string", "maxLength": 80 },
+        "selectedPlan": { "type": "string", "maxLength": 40 },
+        "services": { "type": "array" },
+        "message": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["new", "contacted", "onboarded", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyName", "contactName", "email", "status", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative audit trail entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 180 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "entity": { "type": "string", "maxLength": 160 },
+        "detail": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "entity", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Registry of trusted admin UIDs."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles."
+    },
+    "/companyProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/CompanyProfile" },
+      "description": "Per-tenant company expertise and matching configuration."
+    },
+    "/tenders/{tenderId}": {
+      "schema": { "$ref": "#/entities/Tender" },
+      "description": "Deinrim expertise tender catalog (admin-managed)."
+    },
+    "/savedTenders/{savedId}": {
+      "schema": { "$ref": "#/entities/SavedTender" },
+      "description": "User-saved tenders and bid pipeline tracking."
+    },
+    "/notificationPrefs/{userId}": {
+      "schema": { "$ref": "#/entities/NotificationPrefs" },
+      "description": "User notification consent and quiet hours."
+    },
+    "/systemSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Global platform configuration managed by system admins."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Onboarding requests submitted by visitors."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable administrative audit logs."
+    }
+  }
+}
