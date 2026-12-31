@@ -1,0 +1,6 @@
+{
+  "name": "Tender Finder",
+  "description": "Multi-tenant tender intelligence platform for West Bengal IT and software companies by Deinrim Solutionss. Discover notices, analyse tender PDFs with AI, match company eligibility, and manage deadlines.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
