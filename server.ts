@@ -1,5 +1,6 @@
 import "dotenv/config";
-import express, { Request, Response } from "express";
+import crypto from "crypto";
+import express, { NextFunction, Request, Response } from "express";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
@@ -27,10 +28,150 @@ interface InquiryRecord {
   selectedPlan: string;
   services: string[];
   message: string;
+  status: "new" | "contacted" | "onboarded" | "archived";
   createdAt: string;
 }
 
+interface ServerAuditLog {
+  id: string;
+  timestamp: string;
+  actor: string;
+  action: string;
+  entity: string;
+  detail: string;
+}
+
+interface ServerAdminSession {
+  adminId: string;
+  source: "env" | "setup";
+  expiresAt: number;
+}
+
 const inquiries: InquiryRecord[] = [];
+const serverAuditLogs: ServerAuditLog[] = [];
+let serverSettings: Record<string, unknown> | null = null;
+const serverTenders = new Map<string, Record<string, unknown>>();
+
+// ===== SECURE SYSTEM ADMIN AUTH (SERVER-SIDE ONLY) =====
+const SESSION_SECRET =
+  process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16
+    ? process.env.SESSION_SECRET
+    : crypto.randomBytes(32).toString("hex");
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
+
+// Claimed first-run credentials (used only when ADMIN_ID/ADMIN_PASSWORD env vars are unset)
+let claimedAdminId: string | null = null;
+let claimedPasswordSalt: string | null = null;
+let claimedPasswordHash: string | null = null;
+
+// Active server-side sessions map (allows immediate revocation on logout or password change)
+const activeSessions = new Map<string, ServerAdminSession>();
+
+// Brute-force mitigation: failed login attempts per IP (15-min window)
+const failedAttempts = new Map<string, number[]>();
+const RATE_WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILED_ATTEMPTS = 8;
+
+function getEnvAdminCredentials(): { adminId: string; password: string } | null {
+  const id = (process.env.ADMIN_ID || "").trim();
+  const pw = process.env.ADMIN_PASSWORD || "";
+  if (id.length >= 3 && pw.length >= 4) {
+    return { adminId: id, password: pw };
+  }
+  return null;
+}
+
+function getAuthSource(): "env" | "setup" | "none" {
+  if (getEnvAdminCredentials()) return "env";
+  if (claimedAdminId && claimedPasswordSalt && claimedPasswordHash) return "setup";
+  return "none";
+}
+
+function hashPassword(password: string, saltHex?: string): { salt: string; hash: string } {
+  const salt = saltHex || crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return { salt, hash: derived };
+}
+
+function safeEqualStrings(a: string, b: string): boolean {
+  const bufA = crypto.createHash("sha256").update(a).digest();
+  const bufB = crypto.createHash("sha256").update(b).digest();
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function verifyPasswordHash(password: string, saltHex: string, storedHashHex: string): boolean {
+  const derived = crypto.scryptSync(password, saltHex, 64);
+  const stored = Buffer.from(storedHashHex, "hex");
+  if (derived.length !== stored.length) return false;
+  return crypto.timingSafeEqual(derived, stored);
+}
+
+function createSessionToken(adminId: string, source: "env" | "setup"): { token: string; expiresAt: number } {
+  const expiresAt = Date.now() + SESSION_TTL_MS;
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const payload = Buffer.from(JSON.stringify({ adminId, source, exp: expiresAt, nonce })).toString("base64url");
+  const sig = crypto.createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
+  const token = `${payload}.${sig}`;
+  activeSessions.set(token, { adminId, source, expiresAt });
+  return { token, expiresAt };
+}
+
+function verifyBearerToken(authHeader: string | undefined): { token: string; session: ServerAdminSession } | null {
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  const token = authHeader.slice(7).trim();
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expectedSig = crypto.createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
+  if (!safeEqualStrings(sig, expectedSig)) return null;
+  const session = activeSessions.get(token);
+  if (!session) return null;
+  if (Date.now() > session.expiresAt) {
+    activeSessions.delete(token);
+    return null;
+  }
+  return { token, session };
+}
+
+function recordAudit(actor: string, action: string, entity: string, detail: string) {
+  serverAuditLogs.unshift({
+    id: `SRV-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex")}`,
+    timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+    actor: actor.slice(0, 120),
+    action: action.slice(0, 80),
+    entity: entity.slice(0, 160),
+    detail: detail.slice(0, 400),
+  });
+  if (serverAuditLogs.length > 100) {
+    serverAuditLogs.length = 100;
+  }
+}
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const recent = (failedAttempts.get(ip) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
+  failedAttempts.set(ip, recent);
+  return recent.length < MAX_FAILED_ATTEMPTS;
+}
+
+function registerFailedAttempt(ip: string) {
+  const now = Date.now();
+  const recent = (failedAttempts.get(ip) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
+  recent.push(now);
+  failedAttempts.set(ip, recent);
+}
+
+function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
+  const verified = verifyBearerToken(req.headers.authorization);
+  if (!verified) {
+    res.status(401).json({ error: "Admin authentication required. Please sign in with your Admin ID and Password." });
+    return;
+  }
+  (req as Request & { adminSession?: ServerAdminSession; adminToken?: string }).adminSession = verified.session;
+  (req as Request & { adminSession?: ServerAdminSession; adminToken?: string }).adminToken = verified.token;
+  next();
+}
+
 
 const TENDER_ANALYSIS_SCHEMA = {
   type: "object",
@@ -283,8 +424,291 @@ async function startServer() {
     }
   });
 
-  // Onboarding / Demo Inquiry endpoints
-  app.get("/api/inquiries", (_req: Request, res: Response) => {
+  // ===== SYSTEM ADMIN AUTH & MANAGEMENT ROUTES =====
+  app.get("/api/admin/status", (_req: Request, res: Response) => {
+    const source = getAuthSource();
+    res.json({
+      configured: source !== "none",
+      source,
+    });
+  });
+
+  // One-time first-run admin credential setup (locked once claimed or env vars are set)
+  app.post("/api/admin/setup", (req: Request, res: Response) => {
+    const source = getAuthSource();
+    if (source !== "none") {
+      res.status(409).json({
+        error:
+          source === "env"
+            ? "System Admin credentials are already configured via Secrets."
+            : "System Admin credentials have already been claimed. Please sign in with your Admin ID and Password.",
+      });
+      return;
+    }
+
+    const adminId = String(req.body?.adminId ?? "").trim();
+    const password = String(req.body?.password ?? "");
+
+    if (adminId.length < 3 || adminId.length > 64) {
+      res.status(422).json({ error: "Admin ID must be between 3 and 64 characters." });
+      return;
+    }
+    if (password.length < 6 || password.length > 128) {
+      res.status(422).json({ error: "Password must be at least 6 characters long." });
+      return;
+    }
+
+    const { salt, hash } = hashPassword(password);
+    claimedAdminId = adminId;
+    claimedPasswordSalt = salt;
+    claimedPasswordHash = hash;
+
+    const { token, expiresAt } = createSessionToken(adminId, "setup");
+    recordAudit(adminId, "ADMIN_CLAIMED", "System Auth", "Initial System Admin ID and password configured.");
+
+    res.status(201).json({
+      token,
+      adminId,
+      source: "setup",
+      expiresAt,
+    });
+  });
+
+  app.post("/api/admin/login", (req: Request, res: Response) => {
+    const ip = req.ip || req.socket.remoteAddress || "unknown";
+    if (!checkRateLimit(ip)) {
+      res.status(429).json({ error: "Too many failed sign-in attempts. Please wait 15 minutes and try again." });
+      return;
+    }
+
+    const source = getAuthSource();
+    if (source === "none") {
+      res.status(409).json({ error: "No System Admin credentials are set yet. Use the setup form first." });
+      return;
+    }
+
+    const adminId = String(req.body?.adminId ?? "").trim();
+    const password = String(req.body?.password ?? "");
+    if (!adminId || !password) {
+      res.status(422).json({ error: "Please enter both your Admin ID and Password." });
+      return;
+    }
+
+    let valid = false;
+    if (source === "env") {
+      const envCreds = getEnvAdminCredentials()!;
+      const idOk = safeEqualStrings(adminId, envCreds.adminId);
+      const pwOk = safeEqualStrings(password, envCreds.password);
+      valid = idOk && pwOk;
+    } else if (claimedAdminId && claimedPasswordSalt && claimedPasswordHash) {
+      const idOk = safeEqualStrings(adminId, claimedAdminId);
+      const pwOk = verifyPasswordHash(password, claimedPasswordSalt, claimedPasswordHash);
+      valid = idOk && pwOk;
+    }
+
+    if (!valid) {
+      registerFailedAttempt(ip);
+      res.status(401).json({ error: "Invalid Admin ID or Password." });
+      return;
+    }
+
+    failedAttempts.delete(ip);
+    const { token, expiresAt } = createSessionToken(adminId, source);
+    recordAudit(adminId, "ADMIN_LOGIN", "System Auth", `Signed in via ID/Password (${source}).`);
+    res.json({ token, adminId, source, expiresAt });
+  });
+
+  app.get("/api/admin/session", requireAdminAuth, (req: Request, res: Response) => {
+    const session = (req as Request & { adminSession: ServerAdminSession }).adminSession;
+    res.json({ adminId: session.adminId, source: session.source, expiresAt: session.expiresAt });
+  });
+
+  app.post("/api/admin/logout", requireAdminAuth, (req: Request, res: Response) => {
+    const token = (req as Request & { adminToken: string }).adminToken;
+    const session = (req as Request & { adminSession: ServerAdminSession }).adminSession;
+    activeSessions.delete(token);
+    recordAudit(session.adminId, "ADMIN_LOGOUT", "System Auth", "Signed out and revoked session token.");
+    res.json({ ok: true });
+  });
+
+  app.post("/api/admin/credentials", requireAdminAuth, (req: Request, res: Response) => {
+    const session = (req as Request & { adminSession: ServerAdminSession }).adminSession;
+    const currentSource = getAuthSource();
+    if (currentSource === "env") {
+      res.status(403).json({
+        error: "Credentials are locked by environment secrets (ADMIN_ID / ADMIN_PASSWORD). Update them in Settings > Secrets.",
+      });
+      return;
+    }
+    const currentPassword = String(req.body?.currentPassword ?? "");
+    const newAdminId = String(req.body?.newAdminId ?? "").trim();
+    const newPassword = String(req.body?.newPassword ?? "");
+
+    if (!claimedPasswordSalt || !claimedPasswordHash || !verifyPasswordHash(currentPassword, claimedPasswordSalt, claimedPasswordHash)) {
+      res.status(401).json({ error: "Current password is incorrect." });
+      return;
+    }
+    if (newAdminId.length < 3 || newAdminId.length > 64) {
+      res.status(422).json({ error: "New Admin ID must be between 3 and 64 characters." });
+      return;
+    }
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      res.status(422).json({ error: "New password must be at least 6 characters long." });
+      return;
+    }
+
+    const { salt, hash } = hashPassword(newPassword);
+    claimedAdminId = newAdminId;
+    claimedPasswordSalt = salt;
+    claimedPasswordHash = hash;
+
+    // Revoke old tokens and issue a fresh token for the updated ID
+    activeSessions.clear();
+    const fresh = createSessionToken(newAdminId, "setup");
+    recordAudit(session.adminId, "CREDENTIALS_UPDATED", "System Auth", `Updated Admin ID to ${newAdminId} and rotated password.`);
+    res.json({ token: fresh.token, adminId: newAdminId, source: "setup", expiresAt: fresh.expiresAt });
+  });
+
+  // Protected admin settings, tenders, inquiries & audit logs
+  app.get("/api/admin/settings", requireAdminAuth, (_req: Request, res: Response) => {
+    res.json({ settings: serverSettings });
+  });
+
+  app.put("/api/admin/settings", requireAdminAuth, (req: Request, res: Response) => {
+    const session = (req as Request & { adminSession: ServerAdminSession }).adminSession;
+    const body = req.body ?? {};
+    const siteName = String(body.siteName || "Tender Finder").trim().slice(0, 80);
+    const minAlertScore = Math.min(100, Math.max(0, Number(body.minAlertScore ?? 70) || 0));
+    serverSettings = {
+      siteName,
+      tagline: String(body.tagline || "").trim().slice(0, 160),
+      companyOwner: String(body.companyOwner || "Deinrim Solutionss").trim().slice(0, 120),
+      contactEmail: String(body.contactEmail || "").trim().slice(0, 180),
+      whatsappSender: String(body.whatsappSender || "").trim().slice(0, 80),
+      minAlertScore,
+      expertiseOnlyStrict: Boolean(body.expertiseOnlyStrict ?? true),
+      weights: body.weights && typeof body.weights === "object" ? body.weights : {},
+      updatedBy: session.adminId,
+      updatedAt: new Date().toISOString(),
+    };
+    recordAudit(session.adminId, "SETTINGS_UPDATED", "System Settings", `Saved platform settings (alert threshold ${minAlertScore}).`);
+    res.json({ settings: serverSettings });
+  });
+
+  app.get("/api/admin/tenders", requireAdminAuth, (_req: Request, res: Response) => {
+    res.json({ tenders: Array.from(serverTenders.values()) });
+  });
+
+  app.post("/api/admin/tenders", requireAdminAuth, (req: Request, res: Response) => {
+    const session = (req as Request & { adminSession: ServerAdminSession }).adminSession;
+    const body = req.body ?? {};
+    const id = String(body.id || `dnr-srv-${Date.now().toString(36)}`).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+    const referenceNo = String(body.referenceNo || "").trim().slice(0, 120);
+    const title = String(body.title || "").trim().slice(0, 320);
+    const organisation = String(body.organisation || "").trim().slice(0, 200);
+    if (!referenceNo || !title || !organisation) {
+      res.status(422).json({ error: "Reference number, title, and organisation are required." });
+      return;
+    }
+    const rawUrl = String(body.officialUrl || "https://wbtenders.gov.in/").trim();
+    const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl.slice(0, 500) : "https://wbtenders.gov.in/";
+    const allowedStatus = ["Open", "Closed", "Cancelled", "Awarded"];
+    const officialStatus = allowedStatus.includes(String(body.officialStatus)) ? String(body.officialStatus) : "Open";
+
+    const record: Record<string, unknown> = {
+      id,
+      sourceId: String(body.sourceId || "wbtenders").slice(0, 64),
+      sourceName: String(body.sourceName || "Admin Curated").slice(0, 140),
+      referenceNo,
+      title,
+      department: String(body.department || "").slice(0, 160),
+      organisation,
+      category: String(body.category || "Software & ERP").slice(0, 80),
+      district: String(body.district || "Kolkata").slice(0, 80),
+      locationDetail: String(body.locationDetail || "").slice(0, 200),
+      publishedAt: String(body.publishedAt || new Date().toISOString().slice(0, 10)).slice(0, 40),
+      preBidDate: body.preBidDate ? String(body.preBidDate).slice(0, 60) : null,
+      submissionDeadline: String(body.submissionDeadline || "").slice(0, 60),
+      openingDate: body.openingDate ? String(body.openingDate).slice(0, 60) : null,
+      estimatedValueINR:
+        typeof body.estimatedValueINR === "number" && Number.isFinite(body.estimatedValueINR) && body.estimatedValueINR >= 0
+          ? body.estimatedValueINR
+          : null,
+      emdINR:
+        typeof body.emdINR === "number" && Number.isFinite(body.emdINR) && body.emdINR >= 0
+          ? body.emdINR
+          : null,
+      tenderFeeINR:
+        typeof body.tenderFeeINR === "number" && Number.isFinite(body.tenderFeeINR) && body.tenderFeeINR >= 0
+          ? body.tenderFeeINR
+          : null,
+      officialUrl: safeUrl,
+      officialStatus,
+      summary: String(body.summary || "").slice(0, 2000),
+      expertiseFitReason: String(body.expertiseFitReason || "").slice(0, 400),
+      scopeOfWork: Array.isArray(body.scopeOfWork) ? body.scopeOfWork.slice(0, 20).map(String) : [],
+      requiredSkills: Array.isArray(body.requiredSkills) ? body.requiredSkills.slice(0, 25).map(String) : [],
+      requiredCertifications: Array.isArray(body.requiredCertifications)
+        ? body.requiredCertifications.slice(0, 15).map(String)
+        : [],
+      minExperienceYears:
+        typeof body.minExperienceYears === "number" && Number.isFinite(body.minExperienceYears)
+          ? Math.max(0, body.minExperienceYears)
+          : null,
+      minTurnoverINR:
+        typeof body.minTurnoverINR === "number" && Number.isFinite(body.minTurnoverINR)
+          ? Math.max(0, body.minTurnoverINR)
+          : null,
+      gstRequired: typeof body.gstRequired === "boolean" ? body.gstRequired : null,
+      requiredDocuments: Array.isArray(body.requiredDocuments)
+        ? body.requiredDocuments.slice(0, 25).map(String)
+        : [],
+      riskFlags: Array.isArray(body.riskFlags) ? body.riskFlags.slice(0, 15).map(String) : [],
+      createdBy: session.adminId,
+      lastVerifiedAt: new Date().toISOString(),
+    };
+    serverTenders.set(id, record);
+    recordAudit(session.adminId, "TENDER_SAVED", referenceNo, `Saved tender: ${title.slice(0, 120)}`);
+    res.status(201).json({ tender: record });
+  });
+
+  app.delete("/api/admin/tenders/:id", requireAdminAuth, (req: Request, res: Response) => {
+    const session = (req as Request & { adminSession: ServerAdminSession }).adminSession;
+    const id = String(req.params.id || "");
+    const existing = serverTenders.get(id);
+    serverTenders.delete(id);
+    recordAudit(session.adminId, "TENDER_DELETED", String(existing?.referenceNo || id), `Removed tender ${id} from server store.`);
+    res.json({ ok: true });
+  });
+
+  app.get("/api/admin/inquiries", requireAdminAuth, (_req: Request, res: Response) => {
+    res.json({ inquiries });
+  });
+
+  app.patch("/api/admin/inquiries/:id", requireAdminAuth, (req: Request, res: Response) => {
+    const session = (req as Request & { adminSession: ServerAdminSession }).adminSession;
+    const id = String(req.params.id || "");
+    const status = String(req.body?.status || "");
+    if (!["new", "contacted", "onboarded", "archived"].includes(status)) {
+      res.status(422).json({ error: "Invalid inquiry status." });
+      return;
+    }
+    const found = inquiries.find((i) => i.id === id);
+    if (!found) {
+      res.status(404).json({ error: "Inquiry not found." });
+      return;
+    }
+    found.status = status as InquiryRecord["status"];
+    recordAudit(session.adminId, "INQUIRY_STATUS", id, `Updated inquiry status to ${status}.`);
+    res.json({ inquiry: found });
+  });
+
+  app.get("/api/admin/audit-logs", requireAdminAuth, (_req: Request, res: Response) => {
+    res.json({ logs: serverAuditLogs });
+  });
+
+  // Onboarding / Demo Inquiry endpoints (reads protected by admin auth)
+  app.get("/api/inquiries", requireAdminAuth, (_req: Request, res: Response) => {
     res.json({ inquiries });
   });
 
@@ -305,14 +729,15 @@ async function startServer() {
     }
     const record: InquiryRecord = {
       id: `INQ-${Date.now().toString(36).toUpperCase()}`,
-      companyName: String(companyName).trim(),
-      contactName: String(contactName).trim(),
-      email: String(email).trim().toLowerCase(),
-      phone: String(phone || "").trim(),
-      district: String(district || "Kolkata").trim(),
-      selectedPlan: String(selectedPlan || "Professional").trim(),
-      services: Array.isArray(services) ? services.map(String) : [],
-      message: String(message || "").trim(),
+      companyName: String(companyName).trim().slice(0, 160),
+      contactName: String(contactName).trim().slice(0, 120),
+      email: String(email).trim().toLowerCase().slice(0, 180),
+      phone: String(phone || "").trim().slice(0, 40),
+      district: String(district || "Kolkata").trim().slice(0, 80),
+      selectedPlan: String(selectedPlan || "Professional").trim().slice(0, 40),
+      services: Array.isArray(services) ? services.slice(0, 10).map(String) : [],
+      message: String(message || "").trim().slice(0, 1500),
+      status: "new",
       createdAt: new Date().toISOString(),
     };
     inquiries.unshift(record);

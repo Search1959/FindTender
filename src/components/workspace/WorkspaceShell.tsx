@@ -73,7 +73,7 @@ export function WorkspaceShell({
   initialSection?: string;
   onBackToSite: () => void;
 }) {
-  const { user, authReady, isAdmin, signIn } = useAuth();
+  const { user, authReady, isAdmin, isCustomAdmin, adminId, signIn } = useAuth();
   const [section, setSection] = useState(initialSection);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedTenderId, setSelectedTenderId] = useState<string | null>(null);
@@ -267,13 +267,13 @@ export function WorkspaceShell({
         </nav>
 
         <div className="p-4 border-t border-white/10 space-y-3">
-          {user ? (
+          {user || isCustomAdmin ? (
             <div className="bg-white/10 rounded-xl p-3 text-xs">
               <p className="font-semibold text-white truncate">
-                {user.displayName || user.email}
+                {isCustomAdmin && adminId ? adminId : user?.displayName || user?.email}
               </p>
               <p className="text-sky-200 mt-0.5">
-                {isAdmin ? "System Admin · Live DB" : "Signed in · Synced"}
+                {isAdmin ? "System Admin · Active" : "Signed in · Synced"}
               </p>
             </div>
           ) : (
@@ -393,6 +393,7 @@ export function WorkspaceShell({
               tenders={tenders}
               systemSettings={systemSettings}
               onSystemSettingsChange={setSystemSettings}
+              onTendersChange={setTenders}
               onRefreshTenders={refreshTendersAndSettings}
               onResetLocalWeights={setWeights}
             />

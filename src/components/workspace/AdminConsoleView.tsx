@@ -1,8 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
   Database,
+  Eye,
+  EyeOff,
   Inbox,
+  KeyRound,
   Lock,
   LogOut,
   Plus,
@@ -47,6 +50,7 @@ interface AdminConsoleViewProps {
   tenders: TenderRecord[];
   systemSettings: SystemSettings;
   onSystemSettingsChange: (next: SystemSettings) => void;
+  onTendersChange: (next: TenderRecord[]) => void;
   onRefreshTenders: () => Promise<void>;
   onResetLocalWeights: (w: ScoringWeights) => void;
 }
@@ -55,19 +59,54 @@ export function AdminConsoleView({
   tenders,
   systemSettings,
   onSystemSettingsChange,
+  onTendersChange,
   onRefreshTenders,
   onResetLocalWeights,
 }: AdminConsoleViewProps) {
-  const { user, isAdmin, authReady, dbConnected, authError, signIn, signOut } = useAuth();
+  const {
+    user,
+    authReady,
+    isGoogleAdmin,
+    isCustomAdmin,
+    isAdmin,
+    adminToken,
+    adminId,
+    adminAuthSource,
+    adminStatus,
+    adminStatusLoading,
+    dbConnected,
+    authError,
+    customAuthError,
+    signIn,
+    signOut,
+    setupCustomAdmin,
+    loginCustomAdmin,
+    logoutCustomAdmin,
+    updateCustomAdminCredentials,
+  } = useAuth();
+
   const [tab, setTab] = useState<AdminTab>("database");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // 2-input ID & Password login / first-run setup fields
+  const [inputAdminId, setInputAdminId] = useState("");
+  const [inputPassword, setInputPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginBusy, setLoginBusy] = useState(false);
+
+  // Change credentials fields inside Admin console
+  const [curPass, setCurPass] = useState("");
+  const [nextAdminId, setNextAdminId] = useState("");
+  const [nextPass, setNextPass] = useState("");
+  const [credNotice, setCredNotice] = useState<string | null>(null);
+  const [credError, setCredError] = useState<string | null>(null);
+
   // Settings draft
   const [draftSettings, setDraftSettings] = useState<SystemSettings>(systemSettings);
 
-  // Live Firestore admin data
+  // Admin data (merged from server API and/or Firestore)
   const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [adminsList, setAdminsList] = useState<AdminUserRecord[]>([]);
@@ -88,30 +127,108 @@ export function AdminConsoleView({
     setDraftSettings(systemSettings);
   }, [systemSettings]);
 
-  const loadAdminRecords = async () => {
+  useEffect(() => {
+    if (adminId) {
+      setNextAdminId(adminId);
+    }
+  }, [adminId]);
+
+  const loadAdminRecords = useCallback(async () => {
     if (!isAdmin) return;
+    const nextInquiries: InquiryRecord[] = [];
+    const nextLogs: AuditLogItem[] = [];
+    const nextAdmins: AdminUserRecord[] = [];
+
     try {
-      const [inq, logs, adm] = await Promise.all([
-        fetchInquiriesFromDb(),
-        fetchAuditLogsFromDb(),
-        fetchAdminsFromDb(),
-      ]);
-      setInquiries(inq);
-      setAuditLogs(logs);
-      setAdminsList(adm);
+      // Load Firestore records if signed in as verified Google Admin
+      if (isGoogleAdmin) {
+        const [inq, logs, adm] = await Promise.all([
+          fetchInquiriesFromDb(),
+          fetchAuditLogsFromDb(),
+          fetchAdminsFromDb(),
+        ]);
+        nextInquiries.push(...inq);
+        nextLogs.push(...logs);
+        nextAdmins.push(...adm);
+      }
+
+      // Load Server API records if signed in via Admin ID & Password
+      if (isCustomAdmin && adminToken) {
+        const headers = { Authorization: `Bearer ${adminToken}` };
+        const [inqRes, logsRes] = await Promise.all([
+          fetch("/api/admin/inquiries", { headers }),
+          fetch("/api/admin/audit-logs", { headers }),
+        ]);
+        if (inqRes.ok) {
+          const data = await inqRes.json();
+          const serverInq: InquiryRecord[] = Array.isArray(data.inquiries)
+            ? data.inquiries.map((item: InquiryRecord) => ({
+                ...item,
+                status: item.status || "new",
+              }))
+            : [];
+          for (const si of serverInq) {
+            if (!nextInquiries.some((x) => x.id === si.id)) {
+              nextInquiries.push(si);
+            }
+          }
+        }
+        if (logsRes.ok) {
+          const data = await logsRes.json();
+          if (Array.isArray(data.logs)) {
+            nextLogs.push(...(data.logs as AuditLogItem[]));
+          }
+        }
+      }
+
+      setInquiries(nextInquiries);
+      setAuditLogs(
+        nextLogs.sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""))
+      );
+      setAdminsList(nextAdmins);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load admin records.");
     }
-  };
+  }, [isAdmin, isGoogleAdmin, isCustomAdmin, adminToken]);
 
   useEffect(() => {
     if (authReady && isAdmin) {
       void loadAdminRecords();
     }
-  }, [authReady, isAdmin]);
+  }, [authReady, isAdmin, loadAdminRecords]);
+
+  const handleIdPassSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginBusy(true);
+    setErrorMsg(null);
+    const isSetup = adminStatus?.configured === false;
+    const ok = isSetup
+      ? await setupCustomAdmin(inputAdminId, inputPassword)
+      : await loginCustomAdmin(inputAdminId, inputPassword);
+    setLoginBusy(false);
+    if (ok) {
+      setInputPassword("");
+      setNotice(
+        isSetup
+          ? "Your System Admin ID and password are saved on the server. You are now signed in."
+          : "Signed in to System Admin Console."
+      );
+    }
+  };
+
+  const handleSignOutAll = async () => {
+    if (isCustomAdmin) {
+      await logoutCustomAdmin();
+    }
+    if (user) {
+      await signOut();
+    }
+    setNotice(null);
+    setErrorMsg(null);
+  };
 
   const handleSeed = async () => {
-    if (!user || !isAdmin) return;
+    if (!user || !isGoogleAdmin) return;
     setBusy(true);
     setErrorMsg(null);
     setNotice(null);
@@ -129,16 +246,36 @@ export function AdminConsoleView({
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !isAdmin) return;
+    if (!isAdmin) return;
     setBusy(true);
     setErrorMsg(null);
     setNotice(null);
     try {
-      await saveSystemSettingsToDb(user, draftSettings);
+      if (isGoogleAdmin && user) {
+        await saveSystemSettingsToDb(user, draftSettings);
+      }
+      if (isCustomAdmin && adminToken) {
+        const res = await fetch("/api/admin/settings", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(draftSettings),
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData?.error || "Could not save settings to server.");
+        }
+      }
       onSystemSettingsChange(draftSettings);
       onResetLocalWeights(draftSettings.weights);
       await loadAdminRecords();
-      setNotice("System settings and scoring weights saved to Firestore.");
+      setNotice(
+        isGoogleAdmin
+          ? "System settings and scoring weights saved to Firestore and active session."
+          : "System settings and scoring weights saved via Admin API. Sign in with Google anytime to mirror to Firestore."
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not save settings.");
     } finally {
@@ -148,7 +285,7 @@ export function AdminConsoleView({
 
   const handleAddTender = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !isAdmin) return;
+    if (!isAdmin) return;
     if (!newRef.trim() || !newTitle.trim() || !newOrg.trim()) {
       setErrorMsg("Reference number, title, and organisation are required.");
       return;
@@ -191,17 +328,42 @@ export function AdminConsoleView({
         events: [],
         evidence: [],
         lastVerifiedAt: new Date().toISOString(),
-        createdBy: user.uid,
+        createdBy: user?.uid || adminId || "system_admin",
       };
-      await saveTenderToDb(user, record);
-      await onRefreshTenders();
+
+      if (isGoogleAdmin && user) {
+        await saveTenderToDb(user, record);
+        await onRefreshTenders();
+      } else {
+        onTendersChange([record, ...tenders]);
+      }
+
+      if (isCustomAdmin && adminToken) {
+        const res = await fetch("/api/admin/tenders", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(record),
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData?.error || "Failed to save tender to server.");
+        }
+      }
+
       await loadAdminRecords();
       setShowAddTender(false);
       setNewRef("");
       setNewTitle("");
       setNewOrg("");
       setNewSummary("");
-      setNotice("New expertise tender saved to Firestore.");
+      setNotice(
+        isGoogleAdmin
+          ? "New expertise tender saved to Firestore."
+          : "New expertise tender added via Admin API."
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to save tender.");
     } finally {
@@ -210,15 +372,25 @@ export function AdminConsoleView({
   };
 
   const handleDeleteTender = async (t: TenderRecord) => {
-    if (!user || !isAdmin) return;
+    if (!isAdmin) return;
     setBusy(true);
     setErrorMsg(null);
     setNotice(null);
     try {
-      await deleteTenderFromDb(user, t.id, t.referenceNo);
-      await onRefreshTenders();
+      if (isGoogleAdmin && user) {
+        await deleteTenderFromDb(user, t.id, t.referenceNo);
+        await onRefreshTenders();
+      } else {
+        onTendersChange(tenders.filter((x) => x.id !== t.id));
+      }
+      if (isCustomAdmin && adminToken) {
+        await fetch(`/api/admin/tenders/${encodeURIComponent(t.id)}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+      }
       await loadAdminRecords();
-      setNotice(`Deleted ${t.referenceNo} from Firestore.`);
+      setNotice(`Deleted ${t.referenceNo}.`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to delete tender.");
     } finally {
@@ -227,10 +399,23 @@ export function AdminConsoleView({
   };
 
   const handleInquiryStatus = async (id: string, status: InquiryRecord["status"]) => {
-    if (!user || !isAdmin) return;
+    if (!isAdmin) return;
     setBusy(true);
     try {
-      await updateInquiryStatusInDb(user, id, status);
+      if (isGoogleAdmin && user) {
+        await updateInquiryStatusInDb(user, id, status);
+      }
+      if (isCustomAdmin && adminToken) {
+        await fetch(`/api/admin/inquiries/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({ status }),
+        });
+      }
+      setInquiries((prev) => prev.map((i) => (i.id === id ? { ...i, status } : i)));
       await loadAdminRecords();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not update inquiry.");
@@ -239,7 +424,22 @@ export function AdminConsoleView({
     }
   };
 
-  if (!authReady) {
+  const handleRotateCredentials = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCredNotice(null);
+    setCredError(null);
+    const res = await updateCustomAdminCredentials(curPass, nextAdminId, nextPass);
+    if (res.ok) {
+      setCurPass("");
+      setNextPass("");
+      setCredNotice("System Admin ID and password updated securely.");
+      await loadAdminRecords();
+    } else {
+      setCredError(res.error || "Could not update credentials.");
+    }
+  };
+
+  if (!authReady || adminStatusLoading) {
     return (
       <div className="bg-white border border-indigo-100 rounded-2xl p-12 text-center">
         <p className="text-sm text-[#475569]">Checking authentication session...</p>
@@ -247,61 +447,140 @@ export function AdminConsoleView({
     );
   }
 
-  /* ===== LOGIN GATE ===== */
-  if (!user) {
+  /* ===== LOGIN / FIRST-RUN SETUP GATE (2 INPUT BOXES: ID & PASSWORD) ===== */
+  if (!isAdmin) {
+    const isSetupMode = adminStatus?.configured === false;
     return (
-      <div className="max-w-xl mx-auto py-8">
-        <div className="dark-mesh text-white rounded-3xl p-8 sm:p-10 shadow-xl shadow-indigo-950/20 text-center">
+      <div className="max-w-md mx-auto py-8">
+        <div className="dark-mesh text-white rounded-3xl p-8 sm:p-9 shadow-xl shadow-indigo-950/25">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mb-5">
-            <Lock className="w-7 h-7 text-sky-300" />
+            {isSetupMode ? (
+              <KeyRound className="w-7 h-7 text-emerald-300" />
+            ) : (
+              <Lock className="w-7 h-7 text-sky-300" />
+            )}
           </div>
-          <h2 className="text-2xl font-extrabold tracking-tight">
-            System Admin Login
+
+          <h2 className="text-2xl font-extrabold tracking-tight text-center">
+            {isSetupMode ? "Set Up System Admin" : "System Admin Login"}
           </h2>
-          <p className="mt-3 text-sm text-white/80 leading-relaxed">
-            Sign in with Google to manage your Firestore database, seed or add
-            expertise-only tenders, configure global system settings, and review
-            onboarding inquiries.
+          <p className="mt-2.5 text-sm text-white/80 leading-relaxed text-center">
+            {isSetupMode
+              ? "Choose your own Admin ID and password to lock and unlock the admin console."
+              : "Enter your Admin ID and password to manage tenders, settings, and inquiries."}
           </p>
-          <p className="mt-2 text-xs text-sky-200 font-mono">
-            Primary admin: {BOOTSTRAPPED_ADMIN_EMAIL}
-          </p>
-          <button
-            onClick={() => void signIn()}
-            className="mt-7 inline-flex items-center justify-center gap-2.5 px-6 py-3 text-sm font-bold text-[#1E1B4B] bg-white rounded-xl hover:bg-indigo-50 transition-colors cursor-pointer"
-          >
-            <img src="/favicon.svg" alt="" className="w-5 h-5" />
-            Sign in with Google
-          </button>
-          {authError && (
-            <p className="mt-4 text-xs text-rose-300" role="alert">
-              {authError}
+
+          <form onSubmit={handleIdPassSubmit} className="mt-6 space-y-4 text-left">
+            <div>
+              <label
+                htmlFor="admin-id-input"
+                className="block text-xs font-semibold text-sky-200 mb-1.5"
+              >
+                Admin ID
+              </label>
+              <input
+                id="admin-id-input"
+                type="text"
+                required
+                minLength={3}
+                maxLength={64}
+                autoComplete="username"
+                value={inputAdminId}
+                onChange={(e) => setInputAdminId(e.target.value)}
+                placeholder={isSetupMode ? "Choose your Admin ID (e.g. deinrim_admin)" : "Enter Admin ID"}
+                className="w-full px-4 py-3 text-sm bg-white/10 border border-white/20 rounded-xl text-white placeholder-white/45 focus:outline-none focus:border-sky-300 focus:ring-2 focus:ring-sky-400/30"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-password-input"
+                className="block text-xs font-semibold text-sky-200 mb-1.5"
+              >
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="admin-password-input"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={isSetupMode ? 6 : 1}
+                  maxLength={128}
+                  autoComplete={isSetupMode ? "new-password" : "current-password"}
+                  value={inputPassword}
+                  onChange={(e) => setInputPassword(e.target.value)}
+                  placeholder={isSetupMode ? "Create password (min 6 characters)" : "Enter Password"}
+                  className="w-full pl-4 pr-11 py-3 text-sm bg-white/10 border border-white/20 rounded-xl text-white placeholder-white/45 focus:outline-none focus:border-sky-300 focus:ring-2 focus:ring-sky-400/30"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/65 hover:text-white cursor-pointer"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loginBusy}
+              className="w-full mt-2 py-3 px-4 text-sm font-bold text-[#1E1B4B] bg-white rounded-xl hover:bg-indigo-50 transition-colors disabled:opacity-60 cursor-pointer shadow-sm"
+            >
+              {loginBusy
+                ? isSetupMode
+                  ? "Saving credentials..."
+                  : "Signing in..."
+                : isSetupMode
+                  ? "Save ID & Password & Enter Console"
+                  : "Sign In to Admin Console"}
+            </button>
+          </form>
+
+          {customAuthError && (
+            <p className="mt-3 text-xs text-rose-300 text-center" role="alert">
+              {customAuthError}
             </p>
           )}
-        </div>
-      </div>
-    );
-  }
 
-  /* ===== SIGNED IN BUT NOT ADMIN ===== */
-  if (!isAdmin) {
-    return (
-      <div className="max-w-xl mx-auto py-8">
-        <div className="bg-white border border-amber-200 rounded-2xl p-8 text-center shadow-sm">
-          <ShieldCheck className="w-10 h-10 mx-auto text-amber-500 mb-3" />
-          <h2 className="text-xl font-bold text-[#0F172A]">Admin Access Restricted</h2>
-          <p className="mt-2 text-sm text-[#475569]">
-            Signed in as <strong>{user.email}</strong>. Database writes and system
-            settings require verified System Admin privileges ({BOOTSTRAPPED_ADMIN_EMAIL} or
-            an authorized UID in <code>/admins</code>).
-          </p>
-          <button
-            onClick={() => void signOut()}
-            className="mt-6 inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#0F172A] border border-slate-300 rounded-xl hover:bg-slate-50 cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" />
-            Sign out &amp; switch account
-          </button>
+          {isSetupMode && (
+            <p className="mt-4 text-[11px] text-white/65 text-center leading-relaxed">
+              Tip: You can also set permanent <code>ADMIN_ID</code> and{" "}
+              <code>ADMIN_PASSWORD</code> values in <strong>Settings &gt; Secrets</strong>.
+            </p>
+          )}
+
+          <div className="mt-6 pt-5 border-t border-white/15">
+            {user && !isGoogleAdmin ? (
+              <div className="text-center space-y-2">
+                <p className="text-xs text-amber-200">
+                  Signed in with Google as <strong>{user.email}</strong> (non-admin account).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="text-xs font-semibold text-white/80 hover:text-white underline cursor-pointer"
+                >
+                  Sign out of Google account
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void signIn()}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/20 rounded-xl transition-colors cursor-pointer"
+              >
+                <img src="/favicon.svg" alt="" className="w-4 h-4" />
+                Or sign in with Google ({BOOTSTRAPPED_ADMIN_EMAIL})
+              </button>
+            )}
+            {authError && (
+              <p className="mt-2 text-xs text-rose-300 text-center" role="alert">
+                {authError}
+              </p>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -313,23 +592,38 @@ export function AdminConsoleView({
       <div className="dark-mesh text-white rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg shadow-indigo-950/15">
         <div>
           <p className="text-xs font-semibold text-sky-300">
-            System Admin Authenticated · Firestore {dbConnected ? "Connected" : "Offline"}
+            System Admin Authenticated ·{" "}
+            {isGoogleAdmin
+              ? `Firestore ${dbConnected ? "Connected" : "Offline"}`
+              : "ID & Password Session"}
+            {adminAuthSource === "env" ? " · Secrets Locked" : ""}
           </p>
           <h2 className="text-xl font-extrabold mt-0.5">
-            {user.displayName || "System Admin"} ({user.email})
+            {isCustomAdmin && adminId ? adminId : user?.displayName || "System Admin"}
+            {user?.email ? ` (${user.email})` : ""}
           </h2>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {isGoogleAdmin ? (
+            <button
+              onClick={() => void handleSeed()}
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl disabled:opacity-60 cursor-pointer"
+            >
+              <Database className="w-3.5 h-3.5" />
+              Seed Expertise DB
+            </button>
+          ) : (
+            <button
+              onClick={() => void signIn()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-sky-500 hover:bg-sky-600 text-white rounded-xl cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Connect Google for Firestore Sync
+            </button>
+          )}
           <button
-            onClick={() => void handleSeed()}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl disabled:opacity-60 cursor-pointer"
-          >
-            <Database className="w-3.5 h-3.5" />
-            Seed Expertise DB
-          </button>
-          <button
-            onClick={() => void signOut()}
+            onClick={() => void handleSignOutAll()}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white/10 hover:bg-white/20 text-white rounded-xl border border-white/20 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -356,7 +650,7 @@ export function AdminConsoleView({
           { id: "database", label: "Expertise Tenders DB", icon: Database },
           { id: "settings", label: "System Settings", icon: Settings },
           { id: "inquiries", label: `Inquiries (${inquiries.length})`, icon: Inbox },
-          { id: "admins", label: "Admins & Audit Logs", icon: Users },
+          { id: "admins", label: "Security & Audit Logs", icon: Users },
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -408,7 +702,7 @@ export function AdminConsoleView({
               className="bg-white border border-indigo-200 rounded-2xl p-6 space-y-4"
             >
               <h3 className="text-sm font-bold text-[#0F172A]">
-                Create New Expertise Tender in Firestore
+                Create New Expertise Tender
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <input
@@ -482,7 +776,7 @@ export function AdminConsoleView({
                   disabled={busy}
                   className="px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] rounded-lg cursor-pointer"
                 >
-                  Save to Firestore
+                  Save Tender
                 </button>
                 <button
                   type="button"
@@ -671,7 +965,7 @@ export function AdminConsoleView({
             disabled={busy}
             className="px-6 py-2.5 text-sm font-semibold text-white brand-gradient rounded-xl hover:opacity-95 disabled:opacity-60 cursor-pointer"
           >
-            {busy ? "Saving..." : "Save System Settings to Firestore"}
+            {busy ? "Saving..." : isGoogleAdmin ? "Save Settings to Firestore" : "Save System Settings"}
           </button>
         </form>
       )}
@@ -681,7 +975,7 @@ export function AdminConsoleView({
         <div className="bg-white border border-indigo-100 rounded-2xl overflow-hidden">
           {inquiries.length === 0 ? (
             <div className="p-12 text-center text-sm text-[#64748B]">
-              No onboarding inquiries submitted yet. Submit the form on the landing page to test live Firestore storage.
+              No onboarding inquiries submitted yet. Submit the form on the landing page to test live inbox delivery.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -730,31 +1024,107 @@ export function AdminConsoleView({
         </div>
       )}
 
-      {/* ADMINS & AUDIT LOGS */}
+      {/* SECURITY / CREDENTIALS / ADMINS & AUDIT LOGS */}
       {tab === "admins" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white border border-indigo-100 rounded-2xl p-6">
-            <h3 className="text-sm font-bold text-[#0F172A] mb-3">Registered Admins</h3>
-            <div className="divide-y divide-slate-100 text-xs">
-              <div className="py-2.5">
-                <p className="font-semibold text-[#0F172A]">{BOOTSTRAPPED_ADMIN_EMAIL}</p>
-                <p className="text-[#4F46E5] font-medium">Bootstrapped Super Admin</p>
+          <div className="lg:col-span-5 space-y-6">
+            {isCustomAdmin && (
+              <div className="bg-white border border-indigo-100 rounded-2xl p-6">
+                <h3 className="text-sm font-bold text-[#0F172A] mb-1">
+                  Admin ID &amp; Password
+                </h3>
+                {adminAuthSource === "env" ? (
+                  <p className="text-xs text-[#475569] mt-2 leading-relaxed">
+                    Your System Admin ID and password are managed via{" "}
+                    <strong>Settings &gt; Secrets</strong> (<code>ADMIN_ID</code> and{" "}
+                    <code>ADMIN_PASSWORD</code>). Update them there to rotate credentials.
+                  </p>
+                ) : (
+                  <form onSubmit={handleRotateCredentials} className="mt-3 space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#334155] mb-1">
+                        Current Password
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        value={curPass}
+                        onChange={(e) => setCurPass(e.target.value)}
+                        className="w-full px-3 py-2 text-xs border border-indigo-200 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#334155] mb-1">
+                        New Admin ID
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        minLength={3}
+                        maxLength={64}
+                        value={nextAdminId}
+                        onChange={(e) => setNextAdminId(e.target.value)}
+                        className="w-full px-3 py-2 text-xs border border-indigo-200 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#334155] mb-1">
+                        New Password
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        maxLength={128}
+                        value={nextPass}
+                        onChange={(e) => setNextPass(e.target.value)}
+                        className="w-full px-3 py-2 text-xs border border-indigo-200 rounded-lg"
+                      />
+                    </div>
+                    {credNotice && <p className="text-xs text-emerald-700 font-medium">{credNotice}</p>}
+                    {credError && <p className="text-xs text-rose-700 font-medium">{credError}</p>}
+                    <button
+                      type="submit"
+                      className="px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-lg cursor-pointer"
+                    >
+                      Update ID &amp; Password
+                    </button>
+                  </form>
+                )}
               </div>
-              {adminsList.map((a) => (
-                <div key={a.uid} className="py-2.5">
-                  <p className="font-semibold text-[#0F172A]">{a.email}</p>
-                  <p className="text-[#64748B] font-mono">{a.role} · {a.uid.slice(0, 12)}...</p>
+            )}
+
+            <div className="bg-white border border-indigo-100 rounded-2xl p-6">
+              <h3 className="text-sm font-bold text-[#0F172A] mb-3">Registered Admins</h3>
+              <div className="divide-y divide-slate-100 text-xs">
+                {isCustomAdmin && adminId && (
+                  <div className="py-2.5">
+                    <p className="font-semibold text-[#0F172A]">{adminId}</p>
+                    <p className="text-emerald-700 font-medium">
+                      Active ID/Password Admin ({adminAuthSource})
+                    </p>
+                  </div>
+                )}
+                <div className="py-2.5">
+                  <p className="font-semibold text-[#0F172A]">{BOOTSTRAPPED_ADMIN_EMAIL}</p>
+                  <p className="text-[#4F46E5] font-medium">Bootstrapped Firestore Super Admin</p>
                 </div>
-              ))}
+                {adminsList.map((a) => (
+                  <div key={a.uid} className="py-2.5">
+                    <p className="font-semibold text-[#0F172A]">{a.email}</p>
+                    <p className="text-[#64748B] font-mono">{a.role} · {a.uid.slice(0, 12)}...</p>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
           <div className="lg:col-span-7 bg-white border border-indigo-100 rounded-2xl p-6">
-            <h3 className="text-sm font-bold text-[#0F172A] mb-3">Firestore Audit Logs</h3>
+            <h3 className="text-sm font-bold text-[#0F172A] mb-3">System &amp; Firestore Audit Logs</h3>
             {auditLogs.length === 0 ? (
               <p className="text-xs text-[#64748B]">No admin actions logged yet.</p>
             ) : (
-              <div className="divide-y divide-slate-100 text-xs max-h-[340px] overflow-y-auto workspace-scroll">
+              <div className="divide-y divide-slate-100 text-xs max-h-[380px] overflow-y-auto workspace-scroll">
                 {auditLogs.map((l) => (
                   <div key={l.id} className="py-2.5">
                     <div className="flex justify-between gap-2">
